@@ -1,0 +1,26 @@
+[
+    {
+        "version": "2.1.0-dev.1",
+        "date": "2026-02-04",
+        "type": "dev",
+        "summary": "ZenithBar branding overhaul while maintaining Antigravity service identity.",
+        "notes": [
+            "App Rebranding: Identity updated to ZenithBar (macOS Menu Bar & Dock).",
+            "Service Preservation: Antigravity remains the official name for Gemini quota monitoring.",
+            "Zenith Nexus: Introduced high-performance model routing as a separate service.",
+            "Stability: Improved persistence for network configurations and Nexus kill-switch."
+        ]
+    },
+    {
+        "version": "2.0.0",
+        "date": "2026-02-01",
+        "type": "stable",
+        "summary": "Official launch of the Zenith Nexus architecture.",
+        "notes": [
+            "Introduction of Zenith Nexus as a local API Gateway.",
+            "Support for multiple providers (Groq, Gemini, DeepSeek).",
+            "Intelligent Round Robin load balancing.",
+            "Integrated Playground for prompt testing."
+        ]
+    }
+]

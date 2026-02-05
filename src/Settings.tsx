@@ -1,0 +1,449 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Card, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Settings as SettingsIcon, LayoutGrid, Eye, SlidersHorizontal, Info, Github, Globe, Mail, RefreshCw } from "lucide-react";
+import { AccountProviders } from "@/components/AccountProviders";
+import releasesData from "../RELEASES.json";
+import './Main.css';
+
+interface Settings {
+    launchAtStartup: boolean;
+    theme: 'system' | 'light' | 'dark';
+    zenithEnabled: boolean;
+    nexusEnabled: boolean;
+    updateChannel: 'stable' | 'beta';
+    autoUpdate: boolean;
+}
+
+type Tab = 'general' | 'providers' | 'display' | 'advanced' | 'about';
+type AboutPanel = 'notes' | 'support' | null;
+const APP_VERSION = __APP_VERSION__;
+const APP_AUTHOR = __APP_AUTHOR__;
+const APP_DESCRIPTION = __APP_DESCRIPTION__;
+const APP_NAME_RAW = __APP_NAME__;
+const APP_PRODUCT_NAME = __APP_PRODUCT_NAME__;
+const APP_REPO = __APP_REPO__;
+const APP_HOMEPAGE = __APP_HOMEPAGE__;
+const APP_SUPPORT_EMAIL = __APP_SUPPORT_EMAIL__;
+
+
+const formatDisplayName = (rawName: string) => {
+    if (!rawName) return "App";
+    return rawName
+        .replace(/[-_]+/g, " ")
+        .split(" ")
+        .filter(Boolean)
+        .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(" ");
+};
+
+const getPrereleaseLabel = (version: string) => {
+    const parts = version.split("-");
+    if (parts.length < 2) return "";
+    const tag = parts[1].split(".")[0];
+    return tag ? tag.toUpperCase() : "";
+};
+
+function Settings() {
+    const ipcRenderer = useMemo(() => {
+        const w = window as any;
+        return w.electron?.ipcRenderer || null;
+    }, []);
+    const getInitialTab = (): Tab => {
+        const hash = window.location.hash || '';
+        const queryIndex = hash.indexOf('?');
+        if (queryIndex === -1) return 'general';
+        const query = hash.slice(queryIndex + 1);
+        const params = new URLSearchParams(query);
+        const tab = params.get('tab') as Tab | null;
+        if (!tab) return 'general';
+        return (['general', 'providers', 'display', 'advanced', 'about'] as Tab[]).includes(tab) ? tab : 'general';
+    };
+
+    const [settings, setSettings] = useState<Settings>({
+        launchAtStartup: false,
+        theme: 'system',
+        zenithEnabled: true,
+        nexusEnabled: true,
+        updateChannel: 'stable',
+        autoUpdate: true
+    });
+    const [activeTab, setActiveTab] = useState<Tab>(getInitialTab());
+    const [aboutPanel, setAboutPanel] = useState<AboutPanel>(null);
+
+    useEffect(() => {
+        if (!ipcRenderer) return;
+        ipcRenderer.invoke('get-settings').then((s: Settings | undefined) => {
+            if (s) setSettings(s);
+        });
+        ipcRenderer.on('settings-updated', (newSettings: Settings | undefined) => {
+            if (newSettings) setSettings(newSettings);
+        });
+        ipcRenderer.on('navigate-tab', (tab: Tab) => {
+            if (tab) setActiveTab(tab);
+        });
+        return () => {
+            ipcRenderer.removeAllListeners('settings-updated');
+            ipcRenderer.removeAllListeners('navigate-tab');
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!ipcRenderer) return;
+        if (activeTab === 'providers') {
+            ipcRenderer.send('resize-settings', { width: 760, height: 720 });
+        } else {
+            ipcRenderer.send('resize-settings', { width: 520, height: 640 });
+        }
+    }, [activeTab, ipcRenderer]);
+
+    const handleChange = (key: keyof Settings, value: any) => {
+        const newSettings = { ...settings, [key]: value };
+        setSettings(newSettings);
+        if (key === 'theme') {
+            const root = document.documentElement;
+            const body = document.body;
+            root.classList.remove('light', 'dark');
+            body.classList.remove('light', 'dark');
+            const resolved = value || 'system';
+            if (resolved === 'system') {
+                const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                root.classList.add(systemTheme);
+                body.classList.add(systemTheme);
+                root.style.colorScheme = systemTheme;
+            } else {
+                root.classList.add(resolved);
+                body.classList.add(resolved);
+                root.style.colorScheme = resolved;
+            }
+        }
+        ipcRenderer?.invoke('update-settings', newSettings);
+    };
+
+    const handleQuit = () => {
+        ipcRenderer?.send('quit-app'); // Need to handle this in main.ts
+    };
+
+    const tabs = [
+        { id: 'general', label: 'General', icon: SettingsIcon },
+        { id: 'providers', label: 'Providers', icon: LayoutGrid },
+        { id: 'display', label: 'Display', icon: Eye },
+        { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal },
+        { id: 'about', label: 'About', icon: Info },
+    ];
+
+    return (
+        <div className="h-screen w-full flex flex-col box-border overflow-hidden rounded-2xl app-shell select-none">
+            {/* Native-style Toolbar */}
+            <div className="app-header flex flex-col items-center pt-7 pb-3 drag-region shrink-0">
+                <div className="flex gap-1.5 no-drag-region">
+                    {tabs.map((tab) => {
+                        const Icon = tab.icon;
+                        const isActive = activeTab === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                onClick={() => setActiveTab(tab.id as Tab)}
+                                className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-lg transition-all ${isActive
+                                    ? 'bg-background/70 text-foreground shadow-sm ring-1 ring-black/5'
+                                    : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
+                                    }`}
+                            >
+                                <Icon className={`h-[22px] w-[22px] ${isActive ? 'stroke-[2.25px]' : 'stroke-[1.5px]'}`} />
+                                <span className="text-[10px] font-semibold tracking-tight leading-none">{tab.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* Content Area */}
+            <div className={`flex-1 overflow-y-auto hide-scrollbar animate-in fade-in duration-300 ${activeTab === 'providers' ? 'p-4' : 'p-6 space-y-8'}`}>
+                {!ipcRenderer && (
+                    <div className="text-sm text-muted-foreground">
+                        Settings not available. IPC bridge not found.
+                    </div>
+                )}
+                {activeTab === 'general' && (
+                    <>
+                        <div className="space-y-4">
+                            <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">System</h3>
+                            <Card className="bg-background/40 border-muted-foreground/10">
+                                <CardContent className="p-4 flex items-center justify-between">
+                                    <div className="space-y-1">
+                                        <Label htmlFor="startup" className="text-[12px] font-semibold">Start at Login</Label>
+                                        <p className="text-[11px] text-muted-foreground">Automatically opens ZenithBar when you start your Mac.</p>
+                                    </div>
+                                    <Switch
+                                        id="startup"
+                                        checked={settings.launchAtStartup}
+                                        onCheckedChange={(val) => handleChange('launchAtStartup', val)}
+                                    />
+                                </CardContent>
+                            </Card>
+                        </div>
+
+                        <div className="space-y-4">
+                            <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Appearance</h3>
+                            <Card className="bg-background/40 border-muted-foreground/10">
+                                <CardContent className="p-4 flex items-center justify-between">
+                                    <Label htmlFor="theme" className="text-[12px] font-semibold">Current Theme</Label>
+                                    <Select
+                                        value={settings.theme}
+                                        onValueChange={(val) => handleChange('theme', val)}
+                                    >
+                                        <SelectTrigger id="theme" className="w-[160px] h-9 text-[11px] bg-background/60">
+                                            <SelectValue placeholder="Select theme" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="system">System Default</SelectItem>
+                                            <SelectItem value="light">Light Mode</SelectItem>
+                                            <SelectItem value="dark">Dark Mode</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </CardContent>
+                            </Card>
+                        </div>
+                        <Separator className="opacity-20 my-2" />
+                    </>
+                )}
+
+                {activeTab === 'about' && (
+                    <div className="flex flex-col items-center text-center gap-5 pt-6">
+                        <div className="flex flex-col items-center gap-3">
+                            <div className="h-14 w-14 rounded-2xl bg-white/70 shadow-inner border border-white/60 flex items-center justify-center">
+                                <img src="/Zenith.svg" alt="ZenithBar" className="h-9 w-9 opacity-90" />
+                            </div>
+                            <div className="space-y-1">
+                                <h2 className="text-xl font-semibold tracking-tight">
+                                    {APP_PRODUCT_NAME || formatDisplayName(APP_NAME_RAW)}
+                                </h2>
+                                <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                                    <span>v{APP_VERSION}</span>
+                                    {getPrereleaseLabel(APP_VERSION) && (
+                                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 text-[10px] font-semibold uppercase tracking-wide">
+                                            {getPrereleaseLabel(APP_VERSION)}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        <Card className="w-full max-w-md bg-background/40 border-muted-foreground/10">
+                            <CardContent className="p-4 space-y-3 text-left">
+                                {APP_AUTHOR && (
+                                    <>
+                                        <div className="flex items-center justify-between text-sm">
+                                            <span className="text-muted-foreground">Developer</span>
+                                            <span className="font-medium">{APP_AUTHOR}</span>
+                                        </div>
+                                        <Separator className="opacity-20" />
+                                    </>
+                                )}
+                                <div className="flex items-center justify-between text-[12px]">
+                                    <span className="text-muted-foreground">Channel</span>
+                                    <span className="font-medium">{getPrereleaseLabel(APP_VERSION) || "RELEASE"}</span>
+                                </div>
+                                {APP_DESCRIPTION && (
+                                    <>
+                                        <Separator className="opacity-20" />
+                                        <div className="text-[11px] text-muted-foreground leading-relaxed">
+                                            {APP_DESCRIPTION}
+                                        </div>
+                                    </>
+                                )}
+                            </CardContent>
+                        </Card>
+
+                        {(APP_REPO || APP_HOMEPAGE || APP_SUPPORT_EMAIL) && (
+                            <Card className="w-full max-w-md bg-background/40 border-muted-foreground/10">
+                                <CardContent className="p-4 space-y-2 text-left">
+                                    <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">Links</p>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {APP_REPO && (
+                                            <a
+                                                href={APP_REPO}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/40 hover:bg-white/60 dark:bg-black/20 dark:hover:bg-black/30 px-3 py-2 text-[12px]"
+                                            >
+                                                <Github className="w-4 h-4" />
+                                                GitHub
+                                            </a>
+                                        )}
+                                        {APP_HOMEPAGE && (
+                                            <a
+                                                href={APP_HOMEPAGE}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/40 hover:bg-white/60 dark:bg-black/20 dark:hover:bg-black/30 px-3 py-2 text-[12px]"
+                                            >
+                                                <Globe className="w-4 h-4" />
+                                                Website
+                                            </a>
+                                        )}
+                                        {APP_SUPPORT_EMAIL && (
+                                            <a
+                                                href={`mailto:${APP_SUPPORT_EMAIL}`}
+                                                className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/40 hover:bg-white/60 dark:bg-black/20 dark:hover:bg-black/30 px-3 py-2 text-[12px]"
+                                            >
+                                                <Mail className="w-4 h-4" />
+                                                Email
+                                            </a>
+                                        )}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
+
+                        <Card className="w-full max-w-md bg-background/40 border-muted-foreground/10">
+                            <CardContent className="p-4 space-y-3 text-left">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-[12px] font-semibold">Updates</p>
+                                        <p className="text-[11px] text-muted-foreground">Receive stable or beta releases.</p>
+                                    </div>
+                                    <Switch
+                                        checked={settings.autoUpdate}
+                                        onCheckedChange={(val) => handleChange('autoUpdate', val)}
+                                    />
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <Label className="text-[11px] text-muted-foreground">Update Channel</Label>
+                                    <Select
+                                        value={settings.updateChannel}
+                                        onValueChange={(val) => handleChange('updateChannel', val)}
+                                    >
+                                        <SelectTrigger className="w-[140px] h-8 text-[11px] bg-background/60">
+                                            <SelectValue placeholder="Channel" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="stable">Stable</SelectItem>
+                                            <SelectItem value="beta">Beta</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="flex items-center justify-end">
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        className="rounded-full text-[11px] h-8 px-4"
+                                        onClick={() => alert('Checking for updates...')}
+                                    >
+                                        <RefreshCw className="w-3.5 h-3.5 mr-1" />
+                                        Check for Updates
+                                    </Button>
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant={aboutPanel === 'notes' ? "default" : "secondary"}
+                                size="sm"
+                                className="rounded-full px-4 h-8 text-[11px]"
+                                onClick={() => setAboutPanel(prev => prev === 'notes' ? null : 'notes')}
+                            >
+                                Release Notes
+                            </Button>
+                            <Button
+                                variant={aboutPanel === 'support' ? "default" : "secondary"}
+                                size="sm"
+                                className="rounded-full px-4 h-8 text-[11px]"
+                                onClick={() => setAboutPanel(prev => prev === 'support' ? null : 'support')}
+                            >
+                                Support
+                            </Button>
+                            {/* Pro-Verify: Explicitly accessing legacy bridge for dev status if not in new bridge */}
+                            {((window as any).electron?.isDev) && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="rounded-full px-4 h-8 text-[11px] border-red-500/30 text-red-500 hover:bg-red-500/10"
+                                    onClick={() => ipcRenderer?.send('open-devtools')}
+                                >
+                                    Debug
+                                </Button>
+                            )}
+                        </div>
+
+                        {aboutPanel === 'notes' && (
+                            <Card className="w-full max-w-md bg-background/40 border-muted-foreground/10">
+                                <CardContent className="p-4 space-y-3 text-left">
+                                    <div>
+                                        <p className="text-[12px] font-semibold">What's New in v{APP_VERSION}</p>
+                                        <p className="text-[11px] text-muted-foreground">
+                                            Recent updates focused on stability, clarity, and macOS aesthetics.
+                                        </p>
+                                    </div>
+                                    <Separator className="opacity-20" />
+                                    <ul className="text-[11px] text-muted-foreground list-disc pl-5 space-y-1">
+                                        {(releasesData.find(r => r.version === APP_VERSION)?.notes || releasesData[0].notes).map((note, i) => (
+                                            <li key={i}>{note}</li>
+                                        ))}
+                                    </ul>
+                                </CardContent>
+                            </Card>
+                        )}
+
+                        {aboutPanel === 'support' && (
+                            <Card className="w-full max-w-md bg-background/40 border-muted-foreground/10">
+                                <CardContent className="p-4 space-y-3 text-left">
+                                    <div>
+                                        <p className="text-[12px] font-semibold">Support</p>
+                                        <p className="text-[11px] text-muted-foreground">
+                                            Need help? Here are the standard support steps.
+                                        </p>
+                                    </div>
+                                    <Separator className="opacity-20" />
+                                    <div className="text-[11px] text-muted-foreground space-y-1">
+                                        <p>1. Check service status and try again.</p>
+                                        <p>2. Use “Refresh All” to update your quotas.</p>
+                                        <p>3. If the issue persists, collect logs and contact support.</p>
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground">
+                                        Tip: Include your version ({APP_VERSION}) and channel ({getPrereleaseLabel(APP_VERSION) || "RELEASE"}).
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
+
+                        <p className="text-[11px] text-muted-foreground">© {new Date().getFullYear()} {formatDisplayName(APP_NAME_RAW)}. All rights reserved.</p>
+                    </div>
+                )}
+
+                {activeTab === 'providers' && (
+                    <div className="h-full">
+                        <AccountProviders />
+                    </div>
+                )}
+
+                {activeTab !== 'general' && activeTab !== 'about' && activeTab !== 'providers' && (
+                    <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+                        <p className="text-sm">{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} settings coming soon...</p>
+                    </div>
+                )}
+            </div>
+
+            {/* Footer with Quit Button (General only) */}
+            {activeTab === 'general' && (
+                <div className="p-6 pt-0 mt-auto shrink-0 flex justify-end">
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleQuit}
+                        className="bg-blue-600 hover:bg-blue-700 text-white font-normal rounded-full px-6 py-0 shadow-lg disabled:opacity-60"
+                    >
+                        Quit ZenithBar
+                    </Button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default Settings;
