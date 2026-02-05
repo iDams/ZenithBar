@@ -1,7 +1,8 @@
 {
   "name": "zenithbar",
   "productName": "ZenithBar",
-  "private": true,
+  "private": false,
+  "license": "MIT",
   "version": "2.1.0-dev.1",
   "description": "ZenithBar account manager with quota monitoring",
   "author": "Marco Astorga",

@@ -33,19 +33,27 @@ export function AccountsManager() {
     }, []);
 
     const [accounts, setAccounts] = useState<Account[]>([]);
+    const [hideAccountEmails, setHideAccountEmails] = useState(false);
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
         if (!ipc) return;
 
         loadAccounts();
+        ipc.invoke('get-settings').then((s: any) => {
+            setHideAccountEmails(s?.hideAccountEmails ?? false);
+        });
 
         ipc.on('accounts-updated', (_: any, updated: Account[]) => {
             setAccounts(updated);
         });
+        ipc.on('settings-updated', (s: any) => {
+            setHideAccountEmails(s?.hideAccountEmails ?? false);
+        });
 
         return () => {
             ipc.removeAllListeners('accounts-updated');
+            ipc.removeAllListeners('settings-updated');
         };
     }, [ipc]);
 
@@ -71,6 +79,13 @@ export function AccountsManager() {
         if (!ipc) return;
         await ipc.invoke('remove-account', id);
         loadAccounts();
+    };
+
+    const maskEmail = (email: string) => {
+        const [user, domain] = email.split('@');
+        if (!domain) return email;
+        if (user.length <= 2) return `••@${domain}`;
+        return `${user.slice(0, 2)}••••@${domain}`;
     };
 
     return (
@@ -109,7 +124,7 @@ export function AccountsManager() {
             )}
 
             {accounts.map(acc => (
-                <Card key={acc.id} className="bg-background/40 border-muted-foreground/10">
+                <Card key={acc.id} className="bg-white/60 dark:bg-slate-900/50 border-white/10 dark:border-white/5 hover:bg-white/80 dark:hover:bg-slate-900/60 shadow-none">
                     <CardContent className="p-3">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
@@ -128,7 +143,9 @@ export function AccountsManager() {
                                             </Badge>
                                         )}
                                     </div>
-                                    <p className="text-[11px] text-muted-foreground">{acc.email}</p>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        {hideAccountEmails ? maskEmail(acc.email) : acc.email}
+                                    </p>
                                 </div>
                             </div>
 

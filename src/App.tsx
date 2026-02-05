@@ -27,6 +27,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Settings as SettingsIcon, RefreshCw, ChevronDown, Network, X } from "lucide-react";
 import NexusProviders from "@/NexusProviders";
+import { TimeAgo } from '@/components/TimeAgo';
 import './App.css'; // Keep for drag regions if any
 
 interface QuotaModel {
@@ -42,6 +43,7 @@ interface Account {
   picture: string;
   plan?: string;
   quota?: Record<string, QuotaModel>;
+  updatedAt?: string;
 }
 
 // FORMAT HELPER
@@ -94,16 +96,25 @@ const formatTimeRemaining = (dateStr?: string) => {
   return `Resets in ${totalMinutes}m`;
 };
 
+// MASK EMAIL HELPER
+const maskEmail = (email: string) => {
+  const [user, domain] = email.split('@');
+  if (!domain) return email;
+  if (user.length <= 2) return `••@${domain}`;
+  return `${user.slice(0, 2)}••••@${domain}`;
+};
+
 // SORTABLE ITEM COMPONENT
 interface SortableAccountProps {
   account: Account;
   isExpanded: boolean;
   loading: boolean;
+  hideAccountEmails: boolean;
   onToggle: (id: string) => void;
   onRefresh: (e: React.MouseEvent, id: string) => void;
 }
 
-function SortableAccount({ account, isExpanded, loading, onToggle, onRefresh }: SortableAccountProps) {
+function SortableAccount({ account, isExpanded, loading, hideAccountEmails, onToggle, onRefresh }: SortableAccountProps) {
   const {
     attributes,
     listeners,
@@ -150,7 +161,14 @@ function SortableAccount({ account, isExpanded, loading, onToggle, onRefresh }: 
                   </Badge>
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground truncate opacity-80">{account.email}</p>
+              <p className="text-[11px] text-muted-foreground truncate opacity-80">
+                {hideAccountEmails ? maskEmail(account.email) : account.email}
+              </p>
+              <TimeAgo
+                date={account.updatedAt}
+                className="text-[9px] text-muted-foreground/50 mt-0.5"
+                prefix="Last refresh:"
+              />
             </div>
           </div>
 
@@ -251,6 +269,7 @@ function SortableAccount({ account, isExpanded, loading, onToggle, onRefresh }: 
 function App() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [zenithEnabled, setZenithEnabled] = useState(true);
+  const [hideAccountEmails, setHideAccountEmails] = useState(false);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [globalLoading, setGlobalLoading] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -311,6 +330,7 @@ function App() {
     // Load settings
     ipcRenderer.invoke('get-settings').then((settings: any) => {
       setZenithEnabled(settings?.zenithEnabled ?? true);
+      setHideAccountEmails(settings?.hideAccountEmails ?? false);
     });
 
     // Load accounts
@@ -327,6 +347,7 @@ function App() {
 
     ipcRenderer.on('settings-updated', (newSettings: any) => {
       setZenithEnabled(newSettings.zenithEnabled ?? true);
+      setHideAccountEmails(newSettings.hideAccountEmails ?? false);
     });
 
     return () => {
@@ -394,8 +415,8 @@ function App() {
     <div className="h-screen w-full flex flex-col box-border overflow-hidden rounded-2xl app-shell">
       <header className="app-header flex justify-between items-center px-4 pt-3.5 pb-2.5 mb-1 shrink-0 drag-region">
         <div className="flex items-center gap-2">
-          <img src="/Zenith.svg" alt="Zenith" className="h-5 w-5 opacity-80" />
-          <h1 className="text-sm font-bold tracking-tight opacity-80">ZenithBar</h1>
+          <img src="/Zenith.svg" alt="Zenith" className="h-5 w-5 opacity-80 dark:invert dark:opacity-100" />
+          <h1 className="text-sm font-bold tracking-tight opacity-80 dark:opacity-100">ZenithBar</h1>
         </div>
         <div className="flex gap-1 no-drag-region">
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleRefreshAll} disabled={globalLoading} title="Refresh All">
@@ -433,6 +454,7 @@ function App() {
                       account={account}
                       isExpanded={expandedId === account.id}
                       loading={loadingId === account.id || globalLoading}
+                      hideAccountEmails={hideAccountEmails}
                       onToggle={toggleExpand}
                       onRefresh={handleRefresh}
                     />
