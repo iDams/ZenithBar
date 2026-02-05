@@ -51,11 +51,24 @@ export function createMainWindow() {
     });
 
     mainWindow.on('blur', () => {
-        mainWindow?.hide();
+        // Delay check to see if focus moved to a sub-window
+        setTimeout(() => {
+            if (!BrowserWindow.getFocusedWindow()) {
+                mainWindow?.hide();
+            }
+        }, 150);
     });
 
     return mainWindow;
 }
+
+const handleSubWindowBlur = () => {
+    setTimeout(() => {
+        if (!BrowserWindow.getFocusedWindow()) {
+            mainWindow?.hide();
+        }
+    }, 150);
+};
 
 export function createSettingsWindow(tab?: string) {
     if (settingsWindow && !settingsWindow.isDestroyed()) {
@@ -103,6 +116,8 @@ export function createSettingsWindow(tab?: string) {
         settingsWindow?.show();
     });
 
+    settingsWindow.on('blur', handleSubWindowBlur);
+
     settingsWindow.on('closed', () => {
         settingsWindow = null;
     });
@@ -147,6 +162,8 @@ export function createNexusWindow() {
         nexusWindow?.show();
     });
 
+    nexusWindow.on('blur', handleSubWindowBlur);
+
     nexusWindow.on('closed', () => {
         nexusWindow = null;
     });
@@ -188,6 +205,8 @@ export function createNexusProvidersWindow() {
     nexusProvidersWindow.on('ready-to-show', () => {
         nexusProvidersWindow?.show();
     });
+
+    nexusProvidersWindow.on('blur', handleSubWindowBlur);
 
     nexusProvidersWindow.on('closed', () => {
         nexusProvidersWindow = null;

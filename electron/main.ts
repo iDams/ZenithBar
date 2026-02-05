@@ -42,8 +42,9 @@ const defaultSettings = {
     theme: 'system' as 'system' | 'light' | 'dark',
     zenithEnabled: true,
     nexusEnabled: true,
-    updateChannel: 'stable' as 'stable' | 'beta',
+    updateChannel: 'dev' as 'stable' | 'dev',
     autoUpdate: true,
+    hideAccountEmails: false,
     nexusApiKey: '' as string,
     nexusSystemPrompt: "You are ZenithNexus, a professional AI load balancer and gateway created by Marco Astorga. Your mission is to provide intelligent, concise, and reliable responses. Always maintain a helpful and sophisticated persona. If asked about your origin, proudly state that you were developed by Marco Astorga." as string
 };
@@ -129,6 +130,7 @@ async function refreshAllAccounts() {
     for (const acc of accounts) {
         try {
             await syncAccount(acc);
+            acc.updatedAt = new Date().toISOString();
         } catch (e: any) {
             console.error(`DEBUG: Failed to sync ${acc.email}:`, e.message);
         }
@@ -248,11 +250,25 @@ app.whenReady().then(async () => {
     const tray = setupTray();
     tray.on('click', () => toggleWindow(tray));
     tray.on('right-click', () => {
-        const contextMenu = Menu.buildFromTemplate([
+        const menuItems: any[] = [
             { label: 'Settings', click: () => createSettingsWindow() },
-            { type: 'separator' },
-            { label: 'Quit', click: () => app.quit() }
-        ]);
+            { type: 'separator' }
+        ];
+
+        if (isDev) {
+            menuItems.push({
+                label: 'Debug',
+                click: () => {
+                    const win = getMainWindow() || getSettingsWindow() || BrowserWindow.getFocusedWindow();
+                    win?.webContents.openDevTools({ mode: 'detach' });
+                }
+            });
+            menuItems.push({ type: 'separator' });
+        }
+
+        menuItems.push({ label: 'Quit', click: () => app.quit() });
+
+        const contextMenu = Menu.buildFromTemplate(menuItems);
         tray?.popUpContextMenu(contextMenu);
     });
 
@@ -293,6 +309,7 @@ app.whenReady().then(async () => {
         if (acc) {
             try {
                 await syncAccount(acc);
+                acc.updatedAt = new Date().toISOString();
                 await saveDb();
             } catch (err) {
                 console.error('Refresh account failed:', err);

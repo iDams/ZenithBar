@@ -14,6 +14,7 @@ export interface Account {
     token: any;
     plan?: string;
     quota?: any;
+    updatedAt?: string;
     activeForCLI?: boolean;
 }
 

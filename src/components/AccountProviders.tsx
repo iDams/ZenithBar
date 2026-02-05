@@ -1,5 +1,4 @@
 import { useState, useMemo, useEffect } from "react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 
@@ -7,8 +6,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import {
     Info,
-    CheckCircle2,
-    RefreshCw,
     Server,
     Settings2,
     Zap,
@@ -19,6 +16,7 @@ import {
     GripVertical
 } from "lucide-react";
 import { AccountsManager } from "./AccountsManager"; // We reuse the existing logic
+import { TimeAgo } from './TimeAgo';
 import '../Main.css';
 
 // Provider Types matching CodexBar concepts
@@ -48,7 +46,7 @@ const MOCK_PROVIDERS: ProviderStatus[] = [
         state: 'active',
         source: 'service',
         version: '2.0.0',
-        updatedAt: 'Just now',
+        updatedAt: undefined,
         statusRequest: 'success',
         statusMessage: 'Operational'
     },
@@ -107,8 +105,40 @@ export function AccountProviders() {
                 ));
             });
 
+            ipc.invoke('get-accounts').then((accs: any[]) => {
+                if (accs && accs.length > 0) {
+                    const latest = accs.reduce((prev, curr) =>
+                        (new Date(curr.updatedAt || 0) > new Date(prev.updatedAt || 0)) ? curr : prev
+                        , accs[0]);
+                    if (latest.updatedAt) {
+                        setProviders(prev => prev.map(p =>
+                            p.id === 'antigravity' ? { ...p, updatedAt: latest.updatedAt } : p
+                        ));
+                    }
+                }
+            });
+
+            const handleAccountsUpdate = (_event: any, accs: any[]) => {
+                if (accs && accs.length > 0) {
+                    const latest = accs.reduce((prev, curr) =>
+                        (new Date(curr.updatedAt || 0) > new Date(prev.updatedAt || 0)) ? curr : prev
+                        , accs[0]);
+                    if (latest.updatedAt) {
+                        setProviders(prev => prev.map(p =>
+                            p.id === 'antigravity' ? { ...p, updatedAt: latest.updatedAt } : p
+                        ));
+                    }
+                }
+            };
+
+            ipc.on('accounts-updated', handleAccountsUpdate);
+
             // Load custom providers if we had them stored (not implemented fully in MOCK yet, but logic placeholder)
             loadProviders();
+
+            return () => {
+                ipc.removeAllListeners('accounts-updated');
+            };
         }
     }, [ipc]);
 
@@ -174,7 +204,7 @@ export function AccountProviders() {
     return (
         <div className="flex h-full gap-0 select-none">
             {/* Sidebar List */}
-            <div className="w-[280px] border-r border-white/5 bg-black/10 flex flex-col rounded-l-2xl">
+            <div className="w-[280px] border-r border-white/10 bg-white/70 dark:bg-slate-900/70 flex flex-col rounded-l-2xl shadow-inner">
                 <ScrollArea className="flex-1 hide-scrollbar">
                     <div className="p-3 pr-4 space-y-1">
                         {providers.map(provider => {
@@ -190,14 +220,14 @@ export function AccountProviders() {
                                     onDragOver={(e) => e.preventDefault()}
                                     onDrop={() => handleReorder(provider.id)}
                                     className={`w-[calc(100%-8px)] mr-2 flex items-center gap-3 px-3 pr-4 py-2.5 rounded-xl transition-all text-left group border overflow-visible ${isSelected
-                                        ? 'bg-indigo-500/10 text-white border-indigo-500/30 ring-1 ring-indigo-500/20'
-                                        : 'text-muted-foreground border-transparent hover:bg-white/5 hover:text-foreground'
+                                        ? 'bg-white/90 dark:bg-indigo-500/20 text-slate-900 dark:text-indigo-100 border-indigo-500/40 ring-1 ring-indigo-500/30 shadow-sm'
+                                        : 'text-slate-600 dark:text-slate-400 border-transparent hover:bg-white/70 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-slate-200'
                                         }`}
                                 >
                                     <div className="text-muted-foreground/50 group-hover:text-muted-foreground">
                                         <GripVertical className="w-3.5 h-3.5" />
                                     </div>
-                                    <div className={`flex items-center justify-center w-6 h-6 rounded-full overflow-hidden ${isSelected ? 'text-indigo-400 bg-indigo-500/10' : 'text-muted-foreground/60 bg-white/5'}`}>
+                                    <div className={`flex items-center justify-center w-6 h-6 rounded-full overflow-hidden ${isSelected ? 'text-indigo-500 bg-indigo-500/15' : 'text-muted-foreground/70 bg-white/30'}`}>
                                         {provider.iconFile ? (
                                             <img src={provider.iconFile} alt={provider.name} className="w-4 h-4 object-contain brightness-0 dark:invert" />
                                         ) : (
@@ -206,14 +236,14 @@ export function AccountProviders() {
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center justify-between">
-                                            <span className={`text-[12px] font-medium leading-none ${isSelected ? 'text-indigo-100' : ''}`}>
+                                            <span className={`text-[12px] font-medium leading-none ${isSelected ? 'text-slate-900 dark:text-indigo-100' : ''}`}>
                                                 {provider.name}
                                             </span>
                                             <div className="w-1.5 h-1.5 mr-1">
                                                 <div className={`w-1.5 h-1.5 rounded-full transition-opacity ${provider.enabled ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)] opacity-100' : 'opacity-0'}`} />
                                             </div>
                                         </div>
-                                        <p className="text-[10px] opacity-60 truncate mt-1 pr-2 font-normal leading-tight">
+                                        <p className={`text-[10px] truncate mt-1 pr-2 font-normal leading-tight ${isSelected ? 'text-slate-600 dark:text-indigo-300/60' : 'opacity-60'}`}>
                                             {subtitle}
                                         </p>
                                     </div>
@@ -314,10 +344,10 @@ export function AccountProviders() {
                 ) : selectedProvider ? (
                     <>
                         {/* Header */}
-                        <div className="p-6 pb-4 border-b border-white/5 bg-background/40 backdrop-blur-sm sticky top-0 z-10">
-                            <div className="flex items-start justify-between">
-                                <div className="flex items-center gap-4">
-                                    <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-white/10 flex items-center justify-center shadow-lg overflow-hidden">
+                        <div className="p-5 pb-3 border-b border-white/5 bg-background/40 backdrop-blur-sm sticky top-0 z-10 w-full shrink-0">
+                            <div className="flex items-center justify-between w-full">
+                                <div className="flex items-center gap-4 min-w-0">
+                                    <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-white/10 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
                                         {(() => {
                                             const Icon = selectedProvider.icon;
                                             return selectedProvider.iconFile ? (
@@ -327,69 +357,38 @@ export function AccountProviders() {
                                             );
                                         })()}
                                     </div>
-                                    <div>
-                                        <h2 className="text-xl font-semibold tracking-tight">{selectedProvider.name}</h2>
-                                        {selectedProvider.id !== 'antigravity' && (
-                                            <p className="text-[12px] text-muted-foreground font-mono mt-0.5 opacity-80">
-                                                {selectedProvider.source} • {selectedProvider.version}
-                                            </p>
-                                        )}
+                                    <div className="min-w-0">
+                                        <h2 className="text-xl font-semibold tracking-tight truncate">{selectedProvider.name}</h2>
+                                        <div className="flex items-center gap-3 mt-1 text-[10px] text-muted-foreground whitespace-nowrap">
+                                            <div className="flex items-center gap-1.5">
+                                                <div className={`w-1.5 h-1.5 rounded-full ${selectedProvider.enabled ? 'bg-green-500' : 'bg-muted-foreground/30'}`} />
+                                                <span className={selectedProvider.enabled ? 'text-green-500/90 font-medium' : ''}>
+                                                    {selectedProvider.enabled ? 'Enabled' : 'Disabled'}
+                                                </span>
+                                            </div>
+                                            <span className="w-px h-2.5 bg-white/10" />
+                                            <TimeAgo date={selectedProvider.updatedAt} />
+                                            {selectedProvider.statusMessage && (
+                                                <>
+                                                    <span className="w-px h-2.5 bg-white/10" />
+                                                    <span className="text-indigo-400/90 font-medium">{selectedProvider.statusMessage}</span>
+                                                </>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-4">
-                                    <Button variant="outline" size="sm" className="h-8 rounded-full text-[11px] px-3 gap-2 border-white/10 hover:bg-white/5">
-                                        <RefreshCw className="w-3 h-3" />
-                                    </Button>
+                                <div className="flex items-center shrink-0 ml-4">
                                     <Switch
                                         checked={selectedProvider.enabled}
                                         onCheckedChange={(c) => handleToggle(selectedProvider.id, c)}
                                     />
                                 </div>
                             </div>
-
-                            {/* CodexBar Grid Stats */}
-                            <div className="mt-4 grid grid-cols-2 gap-2 text-[10px]">
-                                <div className="flex items-center justify-between rounded-md border border-white/10 bg-white/5 px-2 py-1">
-                                    <span className="text-muted-foreground">State</span>
-                                    {selectedProvider.enabled ? (
-                                        <span className="inline-flex items-center gap-1 text-green-400 font-medium">
-                                            <CheckCircle2 className="w-3 h-3" /> Enabled
-                                        </span>
-                                    ) : (
-                                        <span className="text-muted-foreground">Disabled</span>
-                                    )}
-                                </div>
-
-                                {selectedProvider.id !== 'antigravity' && (
-                                    <>
-                                        <div className="flex items-center justify-between rounded-md border border-white/10 bg-white/5 px-2 py-1">
-                                            <span className="text-muted-foreground">Source</span>
-                                            <span className="text-muted-foreground font-mono opacity-80">{selectedProvider.source}</span>
-                                        </div>
-                                        <div className="flex items-center justify-between rounded-md border border-white/10 bg-white/5 px-2 py-1">
-                                            <span className="text-muted-foreground">Version</span>
-                                            <span className="text-muted-foreground">{selectedProvider.version}</span>
-                                        </div>
-                                    </>
-                                )}
-
-                                <div className="flex items-center justify-between rounded-md border border-white/10 bg-white/5 px-2 py-1">
-                                    <span className="text-muted-foreground">Updated</span>
-                                    <span className="text-muted-foreground opacity-80">{selectedProvider.updatedAt || 'Not fetched yet'}</span>
-                                </div>
-
-                                {selectedProvider.statusMessage && (
-                                    <div className="col-span-2 flex items-center justify-between rounded-md border border-indigo-500/20 bg-indigo-500/5 px-2 py-1">
-                                        <span className="text-muted-foreground">Status</span>
-                                        <span className="text-indigo-300/90 font-medium">{selectedProvider.statusMessage}</span>
-                                    </div>
-                                )}
-                            </div>
                         </div>
 
                         {/* Content Body */}
-                        <div className="p-8 space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
+                        <div className="p-6 space-y-6 animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out transform-gpu">
 
                             {/* Zenith Special Content: Accounts Manager */}
                             {selectedProvider.id === 'antigravity' && selectedProvider.enabled && (
@@ -398,21 +397,15 @@ export function AccountProviders() {
                                         <h3 className="text-[13px] font-semibold text-foreground">Active Accounts</h3>
                                     </div>
 
-                                    <Card className="bg-transparent border-0 shadow-none overflow-visible">
-                                        <CardContent className="p-0">
-                                            <AccountsManager />
-                                        </CardContent>
-                                    </Card>
+                                    <AccountsManager />
 
-                                    <div className="p-6 bg-blue-500/5 dark:bg-blue-500/10 border border-blue-500/20 rounded-xl space-y-2">
+                                    <div className="p-3 bg-blue-500/5 dark:bg-blue-500/10 border border-blue-500/20 rounded-lg space-y-1.5">
                                         <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
                                             <Info className="w-4 h-4" />
-                                            <h4 className="text-[12px] font-bold uppercase tracking-tight">Antigravity Quota Monitoring</h4>
+                                            <h4 className="text-[11px] font-semibold uppercase tracking-tight">Antigravity Quota Monitoring</h4>
                                         </div>
-                                        <p className="text-[11px] text-blue-700/80 dark:text-blue-300/70 leading-relaxed px-1">
-                                            This section is dedicated to monitoring and visualizing your **Antigravity** model quotas and usage limits.
-                                            <br /><br />
-                                            Note: Use this dashboard to keep track of your available tokens and account status.
+                                        <p className="text-[10px] text-blue-700/80 dark:text-blue-300/70 leading-relaxed px-1">
+                                            Track quotas and usage. Use this dashboard to monitor token availability.
                                         </p>
                                     </div>
                                 </div>

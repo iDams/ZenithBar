@@ -15,8 +15,9 @@ interface Settings {
     theme: 'system' | 'light' | 'dark';
     zenithEnabled: boolean;
     nexusEnabled: boolean;
-    updateChannel: 'stable' | 'beta';
+    updateChannel: 'stable' | 'dev';
     autoUpdate: boolean;
+    hideAccountEmails: boolean;
 }
 
 type Tab = 'general' | 'providers' | 'display' | 'advanced' | 'about';
@@ -70,7 +71,8 @@ function Settings() {
         zenithEnabled: true,
         nexusEnabled: true,
         updateChannel: 'stable',
-        autoUpdate: true
+        autoUpdate: true,
+        hideAccountEmails: false
     });
     const [activeTab, setActiveTab] = useState<Tab>(getInitialTab());
     const [aboutPanel, setAboutPanel] = useState<AboutPanel>(null);
@@ -78,7 +80,13 @@ function Settings() {
     useEffect(() => {
         if (!ipcRenderer) return;
         ipcRenderer.invoke('get-settings').then((s: Settings | undefined) => {
-            if (s) setSettings(s);
+            if (s) {
+                const normalized = {
+                    ...s,
+                    updateChannel: (s.updateChannel as any) === 'beta' ? 'dev' : s.updateChannel
+                } as Settings;
+                setSettings(normalized);
+            }
         });
         ipcRenderer.on('settings-updated', (newSettings: Settings | undefined) => {
             if (newSettings) setSettings(newSettings);
@@ -96,6 +104,8 @@ function Settings() {
         if (!ipcRenderer) return;
         if (activeTab === 'providers') {
             ipcRenderer.send('resize-settings', { width: 760, height: 720 });
+        } else if (activeTab === 'about') {
+            ipcRenderer.send('resize-settings', { width: 540, height: 700 });
         } else {
             ipcRenderer.send('resize-settings', { width: 520, height: 640 });
         }
@@ -213,13 +223,13 @@ function Settings() {
                 )}
 
                 {activeTab === 'about' && (
-                    <div className="flex flex-col items-center text-center gap-5 pt-6">
+                    <div className="flex flex-col items-center text-center gap-4 pt-2">
                         <div className="flex flex-col items-center gap-3">
-                            <div className="h-14 w-14 rounded-2xl bg-white/70 shadow-inner border border-white/60 flex items-center justify-center">
-                                <img src="/Zenith.svg" alt="ZenithBar" className="h-9 w-9 opacity-90" />
+                            <div className="h-12 w-12 rounded-2xl bg-white/70 dark:bg-white/10 shadow-inner border border-white/60 dark:border-white/20 flex items-center justify-center">
+                                <img src="/Zenith.svg" alt="ZenithBar" className="h-8 w-8 opacity-90 dark:invert" />
                             </div>
                             <div className="space-y-1">
-                                <h2 className="text-xl font-semibold tracking-tight">
+                                <h2 className="text-lg font-semibold tracking-tight">
                                     {APP_PRODUCT_NAME || formatDisplayName(APP_NAME_RAW)}
                                 </h2>
                                 <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
@@ -239,7 +249,12 @@ function Settings() {
                                     <>
                                         <div className="flex items-center justify-between text-sm">
                                             <span className="text-muted-foreground">Developer</span>
-                                            <span className="font-medium">{APP_AUTHOR}</span>
+                                            <span
+                                                className="font-medium text-blue-500 hover:text-blue-400 hover:underline cursor-pointer transition-colors"
+                                                onClick={() => (window as any).electron.shell.openExternal('https://github.com/iDams')}
+                                            >
+                                                {APP_AUTHOR}
+                                            </span>
                                         </div>
                                         <Separator className="opacity-20" />
                                     </>
@@ -305,7 +320,7 @@ function Settings() {
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-[12px] font-semibold">Updates</p>
-                                        <p className="text-[11px] text-muted-foreground">Receive stable or beta releases.</p>
+                                        <p className="text-[11px] text-muted-foreground">Receive stable or dev releases.</p>
                                     </div>
                                     <Switch
                                         checked={settings.autoUpdate}
@@ -323,20 +338,26 @@ function Settings() {
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="stable">Stable</SelectItem>
-                                            <SelectItem value="beta">Beta</SelectItem>
+                                            <SelectItem value="dev">Dev</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className="flex items-center justify-end">
+                                <div className="flex flex-col items-center gap-2">
                                     <Button
                                         variant="secondary"
                                         size="sm"
                                         className="rounded-full text-[11px] h-8 px-4"
-                                        onClick={() => alert('Checking for updates...')}
+                                        onClick={() => {
+                                            alert('Updates are coming soon. For the latest version, visit GitHub.');
+                                            window.open('https://github.com/iDams/ZenithBar', '_blank');
+                                        }}
                                     >
                                         <RefreshCw className="w-3.5 h-3.5 mr-1" />
                                         Check for Updates
                                     </Button>
+                                    <p className="text-[10px] text-muted-foreground">
+                                        Coming soon. For the latest version, visit GitHub.
+                                    </p>
                                 </div>
                             </CardContent>
                         </Card>
@@ -359,16 +380,6 @@ function Settings() {
                                 Support
                             </Button>
                             {/* Pro-Verify: Explicitly accessing legacy bridge for dev status if not in new bridge */}
-                            {((window as any).electron?.isDev) && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="rounded-full px-4 h-8 text-[11px] border-red-500/30 text-red-500 hover:bg-red-500/10"
-                                    onClick={() => ipcRenderer?.send('open-devtools')}
-                                >
-                                    Debug
-                                </Button>
-                            )}
                         </div>
 
                         {aboutPanel === 'notes' && (
@@ -404,6 +415,17 @@ function Settings() {
                                         <p>1. Check service status and try again.</p>
                                         <p>2. Use “Refresh All” to update your quotas.</p>
                                         <p>3. If the issue persists, collect logs and contact support.</p>
+                                        <p>4. Report bugs or request features on GitHub.</p>
+                                    </div>
+                                    <div className="pt-2">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-7 text-[10px] rounded-full border-blue-500/30 text-blue-400 hover:bg-blue-500/10"
+                                            onClick={() => (window as any).electron.shell.openExternal('https://github.com/iDams/ZenithBar/issues')}
+                                        >
+                                            Report a Bug on GitHub
+                                        </Button>
                                     </div>
                                     <div className="text-[11px] text-muted-foreground">
                                         Tip: Include your version ({APP_VERSION}) and channel ({getPrereleaseLabel(APP_VERSION) || "RELEASE"}).
@@ -412,7 +434,7 @@ function Settings() {
                             </Card>
                         )}
 
-                        <p className="text-[11px] text-muted-foreground">© {new Date().getFullYear()} {formatDisplayName(APP_NAME_RAW)}. All rights reserved.</p>
+                        <p className="text-[11px] text-muted-foreground">© {new Date().getFullYear()} {formatDisplayName(APP_NAME_RAW)}. MIT License.</p>
                     </div>
                 )}
 
@@ -422,7 +444,25 @@ function Settings() {
                     </div>
                 )}
 
-                {activeTab !== 'general' && activeTab !== 'about' && activeTab !== 'providers' && (
+                {activeTab === 'advanced' && (
+                    <div className="space-y-4">
+                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Privacy</h3>
+                        <Card className="bg-background/40 border-muted-foreground/10">
+                            <CardContent className="p-4 flex items-center justify-between">
+                                <div className="space-y-1">
+                                    <Label className="text-[12px] font-semibold">Hide account emails</Label>
+                                    <p className="text-[11px] text-muted-foreground">Oculta los correos vinculados en la interfaz.</p>
+                                </div>
+                                <Switch
+                                    checked={settings.hideAccountEmails}
+                                    onCheckedChange={(val) => handleChange('hideAccountEmails', val)}
+                                />
+                            </CardContent>
+                        </Card>
+                    </div>
+                )}
+
+                {activeTab !== 'general' && activeTab !== 'about' && activeTab !== 'providers' && activeTab !== 'advanced' && (
                     <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                         <p className="text-sm">{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} settings coming soon...</p>
                     </div>
