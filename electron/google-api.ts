@@ -157,7 +157,7 @@ export async function fetchQuota(token: string) {
         }
     }
 
-    return { quotas, plan: plan || 'Basic' };
+    return { quotas, plan: plan || 'Free' };
 }
 
 export async function syncAccount(acc: Account) {

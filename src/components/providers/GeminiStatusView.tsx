@@ -4,8 +4,30 @@ import { Button } from "@/components/ui/button";
 import { ProviderAccountCard } from '@/components/ProviderAccountCard';
 import { type QuotaItem } from '@/components/QuotaList';
 
+import {
+    DndContext,
+    closestCenter,
+    KeyboardSensor,
+    PointerSensor,
+    useSensor,
+    useSensors,
+    type DragEndEvent
+} from '@dnd-kit/core';
+import {
+    arrayMove,
+    SortableContext,
+    sortableKeyboardCoordinates,
+    verticalListSortingStrategy,
+    useSortable
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+
 interface GeminiStatusViewProps {
     isActive?: boolean;
+    geminiStatus: any;
+    loading: boolean;
+    onRefresh: (email?: string) => Promise<void>;
+    onReorder: (newStatus: any) => void;
 }
 
 function GeminiAccountCard({ account, isExpanded, onToggle, loading, onRefresh, onSetDefault, isDefault }: any) {
@@ -15,6 +37,27 @@ function GeminiAccountCard({ account, isExpanded, onToggle, loading, onRefresh, 
     // Use real name if available, otherwise fallback to email prefix
     const displayName = account.accountName || account.accountEmail?.split('@')[0] || 'Unknown';
 
+    // Fallback avatar if missing
+    const avatarUrl = account.accountPicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=random`;
+
+    // Sortable
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging
+    } = useSortable({ id });
+
+    const style = {
+        transform: CSS.Translate.toString(transform),
+        transition: isDragging ? 'none' : transition,
+        opacity: isDragging ? 0.8 : 1,
+        zIndex: isDragging ? 100 : 1,
+        position: 'relative' as const,
+    };
+
     // Map Quotas
     const quotas: QuotaItem[] = (account.modelQuotas || []).map((q: any) => ({
         id: q.modelId,
@@ -23,11 +66,18 @@ function GeminiAccountCard({ account, isExpanded, onToggle, loading, onRefresh, 
         resetInfo: q.resetDescription
     }));
 
-    // Fallback avatar if missing
-    const avatarUrl = account.accountPicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=random`;
-
     return (
         <ProviderAccountCard
+            innerRef={setNodeRef}
+            style={style}
+            className="mb-2 last:mb-0 w-full max-w-[560px] mx-auto"
+            isDragging={isDragging}
+            handleProps={{
+                onClick: () => onToggle(id),
+                className: "outline-none cursor-grab active:cursor-grabbing",
+                ...attributes,
+                ...listeners,
+            }}
             id={id}
             isExpanded={isExpanded}
             onToggle={onToggle}
@@ -37,6 +87,7 @@ function GeminiAccountCard({ account, isExpanded, onToggle, loading, onRefresh, 
             plan={account.accountPlan}
             lastUpdate={account.lastUpdate}
             error={account.error}
+            quotas={quotas} // Pass quotas
             actions={
                 <>
                     <Button
@@ -76,9 +127,13 @@ function GeminiAccountCard({ account, isExpanded, onToggle, loading, onRefresh, 
     );
 }
 
-export function GeminiStatusView({ isActive }: GeminiStatusViewProps) {
-    const [geminiStatus, setGeminiStatus] = useState<any>(null);
-    const [loading, setLoading] = useState(false);
+export function GeminiStatusView({
+    isActive,
+    geminiStatus,
+    loading,
+    onRefresh,
+    onReorder
+}: GeminiStatusViewProps) {
     const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
     // IPC
@@ -87,46 +142,28 @@ export function GeminiStatusView({ isActive }: GeminiStatusViewProps) {
         return w.electron?.ipcRenderer || null;
     }, []);
 
-    const fetchStatus = () => {
-        if (ipc) {
-            setLoading(true);
-            ipc.invoke('get-gemini-status').then((status: any) => {
-                setGeminiStatus(status);
-                // Auto expand if only one account
-                if (status?.accounts?.length === 1) {
-                    const id = status.accounts[0].accountId || status.accounts[0].accountEmail;
-                    setExpandedIds(prev => new Set(prev).add(id));
-                }
-            }).catch((err: any) => {
-                console.error("Gemini fetch failed", err);
-                setGeminiStatus(null);
-            }).finally(() => {
-                setLoading(false);
+    const sensors = useSensors(
+        useSensor(PointerSensor, {
+            activationConstraint: {
+                distance: 8,
+            },
+        }),
+        useSensor(KeyboardSensor, {
+            coordinateGetter: sortableKeyboardCoordinates,
+        })
+    );
+
+    // Effect to auto-expand if only one account exists
+    useEffect(() => {
+        if (geminiStatus?.accounts?.length === 1) {
+            const id = geminiStatus.accounts[0].accountId || geminiStatus.accounts[0].accountEmail;
+            setExpandedIds(prev => {
+                const newSet = new Set(prev);
+                newSet.add(id);
+                return newSet;
             });
         }
-    };
-
-    const fetchCachedStatus = () => {
-        if (!ipc) return;
-        ipc.invoke('get-gemini-status-cached').then((status: any) => {
-            setGeminiStatus(status);
-            if (status?.accounts?.length === 1) {
-                const id = status.accounts[0].accountId || status.accounts[0].accountEmail;
-                setExpandedIds(prev => new Set(prev).add(id));
-            }
-        }).catch((err: any) => {
-            console.error("Gemini cached fetch failed", err);
-        });
-    };
-
-    useEffect(() => {
-        // On view entry, load cached accounts (no API call).
-        if (isActive && !geminiStatus) {
-            fetchCachedStatus();
-        } else if (!isActive) {
-            setLoading(false);
-        }
-    }, [isActive]);
+    }, [geminiStatus?.accounts?.length]); // Only run when count changes
 
     const toggleExpand = (id: string) => {
         setExpandedIds((prev: Set<string>) => {
@@ -144,23 +181,30 @@ export function GeminiStatusView({ isActive }: GeminiStatusViewProps) {
         if (!ipc || !email) return;
         try {
             await ipc.invoke('set-default-gemini-account', email);
-            // Quick update without full API refresh
-            fetchCachedStatus();
+            // Quick update via parent refresh
+            onRefresh();
         } catch (e) {
             console.error("Failed to set default", e);
         }
     }
 
-    const handleRefresh = async (email: string) => {
-        if (!ipc || !email) return;
-        setLoading(true);
-        try {
-            const status = await ipc.invoke('refresh-gemini-account', email);
-            setGeminiStatus(status);
-        } catch (e) {
-            console.error("Failed to refresh account", e);
-        } finally {
-            setLoading(false);
+    const handleDragEnd = (event: DragEndEvent) => {
+        const { active, over } = event;
+
+        if (over && active.id !== over.id) {
+            const accounts = geminiStatus?.accounts || [];
+            const oldIndex = accounts.findIndex((acc: any) => (acc.accountId || acc.accountEmail) === active.id);
+            const newIndex = accounts.findIndex((acc: any) => (acc.accountId || acc.accountEmail) === over.id);
+
+            if (oldIndex !== -1 && newIndex !== -1) {
+                const newAccounts = arrayMove(accounts, oldIndex, newIndex);
+                // Call parent handler
+                onReorder({ ...geminiStatus, accounts: newAccounts });
+
+                // Persist order
+                const newOrderIds = newAccounts.map((acc: any) => acc.accountId || acc.accountEmail);
+                ipc?.send('update-gemini-reorder', newOrderIds);
+            }
         }
     }
 
@@ -190,7 +234,7 @@ export function GeminiStatusView({ isActive }: GeminiStatusViewProps) {
                     variant="ghost"
                     size="sm"
                     className="mt-3"
-                    onClick={fetchStatus}
+                    onClick={() => onRefresh()}
                     disabled={loading}
                 >
                     <RefreshCw className={`h-3.5 w-3.5 mr-2 ${loading ? 'animate-spin' : ''}`} />
@@ -211,19 +255,28 @@ export function GeminiStatusView({ isActive }: GeminiStatusViewProps) {
     }
 
     return (
-        <>
-            {accounts.map((account: any, index: number) => (
-                <GeminiAccountCard
-                    key={account.accountId || index}
-                    account={account}
-                    isExpanded={expandedIds.has(account.accountId || account.accountEmail)}
-                    onToggle={toggleExpand}
-                    onSetDefault={handleSetDefault}
-                    onRefresh={handleRefresh}
-                    isDefault={account.isDefault || false}
-                    loading={loading}
-                />
-            ))}
-        </>
+        <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+        >
+            <SortableContext
+                items={accounts.map((acc: any) => acc.accountId || acc.accountEmail)}
+                strategy={verticalListSortingStrategy}
+            >
+                {accounts.map((account: any, index: number) => (
+                    <GeminiAccountCard
+                        key={account.accountId || index}
+                        account={account}
+                        isExpanded={expandedIds.has(account.accountId || account.accountEmail)}
+                        onToggle={toggleExpand}
+                        onSetDefault={handleSetDefault}
+                        onRefresh={onRefresh}
+                        isDefault={account.isDefault || false}
+                        loading={loading}
+                    />
+                ))}
+            </SortableContext>
+        </DndContext>
     );
 }

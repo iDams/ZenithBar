@@ -45,6 +45,9 @@ function App() {
   const [activeView, setActiveView] = useState<string>('home');
   const [enabledProviders, setEnabledProviders] = useState<string[]>(['antigravity']);
 
+  const [geminiStatus, setGeminiStatus] = useState<any>(null);
+  const [loadingGemini, setLoadingGemini] = useState(false);
+
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
@@ -56,6 +59,24 @@ function App() {
     })
   );
 
+  const handleRefreshGlobal = async () => {
+    if (!ipcRenderer) return;
+    setGlobalLoading(true);
+    // Fetch both in parallel
+    try {
+      const [antigravityAccounts, geminiData] = await Promise.all([
+        ipcRenderer.invoke('refresh-all'), // Refreshes Antigravity
+        ipcRenderer.invoke('get-gemini-status') // Refreshes Gemini (fetches fresh)
+      ]);
+      setAccounts(antigravityAccounts);
+      setGeminiStatus(geminiData);
+    } catch (e) {
+      console.error("Global refresh failed", e);
+    } finally {
+      setGlobalLoading(false);
+    }
+  };
+
   useEffect(() => {
     const timer = setInterval(() => setTick(t => t + 1), 60000);
     return () => clearInterval(timer);
@@ -63,6 +84,8 @@ function App() {
 
   useEffect(() => {
     if (!ipcRenderer) return;
+
+    // Theme logic...
     const applyTheme = (theme?: string) => {
       const root = document.documentElement;
       const body = document.body;
@@ -91,43 +114,27 @@ function App() {
     ipcRenderer.on('settings-updated', () => refreshTheme());
     mql.addEventListener('change', refreshTheme);
 
-    return () => {
-      ipcRenderer.removeAllListeners('settings-updated');
-      mql.removeEventListener('change', refreshTheme);
-    };
-  }, [ipcRenderer]);
-
-  useEffect(() => {
-    if (!ipcRenderer) return;
-    // Load settings
+    // Initial Data Load
     ipcRenderer.invoke('get-settings').then((settings: any) => {
       setZenithEnabled(settings?.zenithEnabled ?? true);
       setHideAccountEmails(settings?.hideAccountEmails ?? false);
-
-      // Determine enabled providers for sidebar
       const enabled = SUPPORTED_PROVIDERS.filter((p: any) => {
         if (p.id === 'antigravity') return settings?.zenithEnabled ?? true;
-        return settings?.[p.enabledKey] ?? true; // Default to true if not set, or adjust policy
+        return settings?.[p.enabledKey] ?? true;
       }).map((p: any) => p.id);
       setEnabledProviders(enabled);
     });
 
-    // Load accounts
-    ipcRenderer.invoke('get-accounts').then((data: Account[]) => {
-      setAccounts(data);
-      // No auto-expand
-    });
+    // Load initial accounts (Cached/DB)
+    ipcRenderer.invoke('get-accounts').then((data: Account[]) => setAccounts(data));
+    ipcRenderer.invoke('get-gemini-status-cached').then((data: any) => setGeminiStatus(data));
 
-    ipcRenderer.on('accounts-updated', (data: any) => {
-      console.log('DEBUG: Received accounts-updated:', data);
-      setAccounts(data);
-      // No auto-expand
-    });
+    // Listeners
+    ipcRenderer.on('accounts-updated', (data: any) => setAccounts(data)); // Antigravity updates
 
     ipcRenderer.on('settings-updated', (newSettings: any) => {
       setZenithEnabled(newSettings.zenithEnabled ?? true);
       setHideAccountEmails(newSettings.hideAccountEmails ?? false);
-
       const enabled = SUPPORTED_PROVIDERS.filter((p: any) => {
         if (p.id === 'antigravity') return newSettings.zenithEnabled ?? true;
         return newSettings[p.enabledKey] ?? true;
@@ -135,10 +142,14 @@ function App() {
       setEnabledProviders(enabled);
     });
 
+    // Run a fresh global refresh on mount (user request: "al abrir la app")
+    handleRefreshGlobal();
+
     return () => {
-      ipcRenderer.removeAllListeners('accounts-updated');
       ipcRenderer.removeAllListeners('settings-updated');
-    }
+      mql.removeEventListener('change', refreshTheme);
+      ipcRenderer.removeAllListeners('accounts-updated');
+    };
   }, [ipcRenderer]);
 
   const toggleExpand = (id: string) => {
@@ -159,20 +170,28 @@ function App() {
     }
   };
 
-  const handleRefreshAll = async () => {
+  // Specific Gemini refresh handler for the view
+  const handleGeminiRefresh = async (email?: string) => {
     if (!ipcRenderer) return;
-    setGlobalLoading(true); // Global loading
+    setLoadingGemini(true);
     try {
-      const data = await ipcRenderer.invoke('refresh-all');
-      setAccounts(data);
+      if (email) {
+        const status = await ipcRenderer.invoke('refresh-gemini-account', email);
+        setGeminiStatus(status);
+      } else {
+        const status = await ipcRenderer.invoke('get-gemini-status');
+        setGeminiStatus(status);
+      }
     } catch (e) {
       console.error(e);
     } finally {
-      setGlobalLoading(false);
+      setLoadingGemini(false);
     }
   };
 
-
+  const handleGeminiReorder = (newStatus: any) => {
+    setGeminiStatus(newStatus);
+  };
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
@@ -188,8 +207,6 @@ function App() {
     }
   }
 
-
-
   const handleOpenSettings = () => {
     ipcRenderer?.send('open-settings');
   };
@@ -198,8 +215,6 @@ function App() {
     setShowNexus(true);
   };
 
-
-  // console.log('[DEBUG] App rendering. activeView:', activeView, 'accounts:', accounts.length);
   return (
     <div className="h-screen w-full flex box-border overflow-hidden rounded-2xl app-shell">
       {/* SIDEBAR RAIL */}
@@ -234,7 +249,7 @@ function App() {
 
         {/* Bottom Actions */}
         <div className="flex flex-col gap-2 no-drag-region pb-1">
-          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl opacity-60 hover:opacity-100" onClick={handleRefreshAll} disabled={globalLoading} title="Refresh All">
+          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl opacity-60 hover:opacity-100" onClick={handleRefreshGlobal} disabled={globalLoading} title="Refresh All">
             <RefreshCw className={`h-4 w-4 ${globalLoading ? 'animate-spin' : ''}`} />
           </Button>
           <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl opacity-60 hover:opacity-100" onClick={handleOpenProviders} title="Zenith Nexus">
@@ -271,7 +286,7 @@ function App() {
                     {/* <Button size="sm" variant="secondary" className="rounded-full text-[11px]" onClick={handleAddAccount}>
                       <Plus className="h-3.5 w-3.5 mr-1" /> Add Account
                     </Button> */}
-                    <Button size="sm" variant="secondary" className="rounded-full text-[11px]" onClick={handleRefreshAll}>
+                    <Button size="sm" variant="secondary" className="rounded-full text-[11px]" onClick={handleRefreshGlobal}>
                       <RefreshCw className="h-3.5 w-3.5 mr-1" /> Refresh All
                     </Button>
                     <Button size="sm" variant="secondary" className="rounded-full text-[11px]" onClick={handleOpenProviders}>
@@ -286,7 +301,7 @@ function App() {
                 <div className="grid grid-cols-3 gap-3">
                   <div className="mac-card rounded-2xl p-4">
                     <div className="text-[10px] text-muted-foreground">Accounts</div>
-                    <div className="text-[16px] font-semibold mt-1">{accounts.length}</div>
+                    <div className="text-[16px] font-semibold mt-1">{accounts.length + (geminiStatus?.accounts?.length || 0)}</div>
                   </div>
                   <div className="mac-card rounded-2xl p-4">
                     <div className="text-[10px] text-muted-foreground">Provider</div>
@@ -355,7 +370,13 @@ function App() {
             {/* VIEW: GEMINI */}
             {activeView === 'gemini' && (
               <div className="flex flex-col gap-3 pt-2">
-                <GeminiStatusView isActive={true} />
+                <GeminiStatusView
+                  isActive={true}
+                  geminiStatus={geminiStatus}
+                  loading={loadingGemini || globalLoading}
+                  onRefresh={handleGeminiRefresh}
+                  onReorder={handleGeminiReorder}
+                />
               </div>
             )}
           </div>

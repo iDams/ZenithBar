@@ -422,6 +422,9 @@ export function AccountProviders() {
                                 geminiStatus={geminiStatus}
                                 onAddAccount={handleAddGeminiAccount}
                                 onRemoveAccount={handleRemoveGeminiAccount}
+                                onRefresh={() => {
+                                    if (ipc) ipc.invoke('get-gemini-status').then(setGeminiStatus);
+                                }}
                             />
                         )}
 

@@ -443,6 +443,10 @@ app.whenReady().then(async () => {
         return await geminiManager.setDefaultAccount(accountId);
     });
 
+    ipcMain.handle('update-gemini-reorder', async (_event, newOrderIds: string[]) => {
+        return await geminiManager.reorderAccounts(newOrderIds);
+    });
+
     ipcMain.on('quit-app', () => app.quit());
 });
 

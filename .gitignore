@@ -31,3 +31,7 @@ db.json
 # Temporary files
 *.tmp
 .cache/
+
+# Environment Variables
+.env
+.env.*

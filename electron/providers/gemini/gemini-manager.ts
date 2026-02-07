@@ -44,17 +44,30 @@ export class GeminiManager {
         lastUpdate?: number;
         modelQuotas?: any[]; // Add persistence for quotas
         rawText?: string;
+        error?: string;
     }): void {
         if (!account.accountEmail) return;
         const cache = this.readCache();
+        const existing = cache[account.accountEmail] || {};
+        const incomingQuotas = account.modelQuotas || [];
+        const keepExistingQuotas = incomingQuotas.length === 0 && Array.isArray(existing.modelQuotas) && existing.modelQuotas.length > 0;
+
         cache[account.accountEmail] = {
-            accountName: account.accountName,
-            accountPicture: account.accountPicture,
-            accountPlan: account.accountPlan,
+            ...existing, // Preserve existing data like order if mixed
+            accountName: account.accountName ?? existing.accountName,
+            accountPicture: account.accountPicture ?? existing.accountPicture,
+            accountPlan: account.accountPlan ?? existing.accountPlan,
             lastUpdate: account.lastUpdate ?? Date.now(),
-            modelQuotas: account.modelQuotas || [], // Save quotas
-            rawText: account.rawText || ''
+            modelQuotas: keepExistingQuotas ? existing.modelQuotas : incomingQuotas,
+            rawText: (account.rawText && account.rawText.length > 0) ? account.rawText : (existing.rawText || ''),
+            error: account.error ?? existing.error
         };
+        this.writeCache(cache);
+    }
+
+    public async reorderAccounts(accountIds: string[]): Promise<void> {
+        const cache = this.readCache();
+        cache._order = accountIds;
         this.writeCache(cache);
     }
 
@@ -215,6 +228,11 @@ export class GeminiManager {
 
                 if (parsed.email && parsed.email.toLowerCase() === email.toLowerCase()) {
                     const account = await this.fetchAccountStatus(fullPath);
+                    const cached = parsed.email ? cache[parsed.email] : undefined;
+                    if ((!account.modelQuotas || account.modelQuotas.length === 0) && cached?.modelQuotas?.length) {
+                        account.modelQuotas = cached.modelQuotas;
+                        account.rawText = cached.rawText || '';
+                    }
                     account.isDefault = isDefault;
                     return account;
                 }
@@ -299,7 +317,7 @@ export class GeminiManager {
         let planName: string | undefined;
 
         if (codeAssist['paidTier']) {
-            planName = 'AI PREMIUM'; // Can also use codeAssist.paidTier.name
+            planName = 'PAID'; // Can also use codeAssist.paidTier.name
             // console.log('[GeminiManager] Detected Paid Tier via paidTier object');
         } else if (codeAssist['currentTier'] && codeAssist['currentTier'].id === 'standard-tier') {
             planName = 'PAID';

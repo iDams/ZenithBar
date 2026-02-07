@@ -36,9 +36,6 @@ export function AccountCardHeader({
             .toUpperCase();
     };
 
-    // Format plan name for badge to be more compact
-    const displayPlan = plan === 'AI PREMIUM' ? 'PAID' : plan;
-
     return (
         <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
             {showAvatar && (
@@ -55,9 +52,9 @@ export function AccountCardHeader({
             <div className="flex flex-col min-w-0 flex-1 justify-center space-y-0.5">
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="font-semibold text-[13px] truncate leading-normal tracking-tight">{displayName}</span>
-                    {displayPlan && (
-                        <Badge className="text-[10px] px-1 py-0 h-4 uppercase font-medium opacity-70 border bg-background/50 pointer-events-none">
-                            {displayPlan}
+                    {plan && (
+                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 uppercase font-bold opacity-100 shadow-sm border border-black/5 dark:border-white/10">
+                            {plan}
                         </Badge>
                     )}
                 </div>
