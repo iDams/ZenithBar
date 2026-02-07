@@ -46,7 +46,13 @@ contextBridge.exposeInMainWorld('electron', {
                 'add-provider',
                 'update-provider',
                 'toggle-provider',
-                'delete-provider'
+                'delete-provider',
+                'get-gemini-status',
+                'get-gemini-status-cached',
+                'refresh-gemini-account',
+                'add-gemini-account',
+                'remove-gemini-account',
+                'set-default-gemini-account'
             ];
             if (validChannels.includes(channel)) {
                 return ipcRenderer.invoke(channel, ...args);

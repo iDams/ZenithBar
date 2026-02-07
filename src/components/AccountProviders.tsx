@@ -1,11 +1,9 @@
-import { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import {
-    Info,
     Server,
     Settings2,
     Zap,
@@ -15,9 +13,11 @@ import {
     Check,
     GripVertical
 } from "lucide-react";
-import { AccountsManager } from "./AccountsManager"; // We reuse the existing logic
+
+import { AntigravityConfigView } from "./providers/AntigravityConfigView";
+import { GeminiConfigView } from "./providers/GeminiConfigView";
 import { TimeAgo } from './TimeAgo';
-import '../Main.css';
+
 
 // Provider Types matching CodexBar concepts
 interface ProviderStatus {
@@ -51,16 +51,16 @@ const MOCK_PROVIDERS: ProviderStatus[] = [
         statusMessage: 'Operational'
     },
     {
-        id: 'copilot',
-        name: 'Copilot',
-        description: 'Disabled — github api usage not fetched yet',
-        icon: Server,
-        iconFile: '/icon/ProviderIcon-copilot.svg',
-        enabled: false,
-        state: 'disabled',
-        source: 'github api',
-        version: 'usage not fetched yet',
-        statusRequest: 'idle'
+        id: 'gemini',
+        name: 'Gemini CLI',
+        description: 'Multi-account Google Cloud assistance',
+        icon: Globe,
+        iconFile: '/icon/ProviderIcon-gemini.svg',
+        enabled: true,
+        state: 'active',
+        source: 'system',
+        version: '1.0.0',
+        statusRequest: 'success'
     }
 ];
 
@@ -87,6 +87,9 @@ export function AccountProviders() {
     const [providers, setProviders] = useState<ProviderStatus[]>(MOCK_PROVIDERS);
     const [settings, setSettings] = useState<any>({});
     const [draggingId, setDraggingId] = useState<string | null>(null);
+    const [geminiStatus, setGeminiStatus] = useState<any>(null);
+    const [accounts, setAccounts] = useState<any[]>([]);
+    const [loadingAccounts, setLoadingAccounts] = useState(false);
 
     // New Provider Form State
     const defaultPreset = PROVIDER_PRESETS.openai;
@@ -106,19 +109,21 @@ export function AccountProviders() {
             });
 
             ipc.invoke('get-accounts').then((accs: any[]) => {
-                if (accs && accs.length > 0) {
-                    const latest = accs.reduce((prev, curr) =>
-                        (new Date(curr.updatedAt || 0) > new Date(prev.updatedAt || 0)) ? curr : prev
-                        , accs[0]);
-                    if (latest.updatedAt) {
-                        setProviders(prev => prev.map(p =>
-                            p.id === 'antigravity' ? { ...p, updatedAt: latest.updatedAt } : p
-                        ));
-                    }
-                }
+                setAccounts(accs || []);
+                updateAntigravityTimestamp(accs);
+            });
+
+            // Fetch Gemini Status
+            ipc.invoke('get-gemini-status').then((status: any) => {
+                setGeminiStatus(status);
             });
 
             const handleAccountsUpdate = (_event: any, accs: any[]) => {
+                setAccounts(accs || []);
+                updateAntigravityTimestamp(accs);
+            };
+
+            const updateAntigravityTimestamp = (accs: any[]) => {
                 if (accs && accs.length > 0) {
                     const latest = accs.reduce((prev, curr) =>
                         (new Date(curr.updatedAt || 0) > new Date(prev.updatedAt || 0)) ? curr : prev
@@ -133,14 +138,60 @@ export function AccountProviders() {
 
             ipc.on('accounts-updated', handleAccountsUpdate);
 
-            // Load custom providers if we had them stored (not implemented fully in MOCK yet, but logic placeholder)
+            // Load custom providers if we had them stored
             loadProviders();
 
             return () => {
-                ipc.removeAllListeners('accounts-updated');
+                ipc?.removeAllListeners('accounts-updated');
             };
         }
     }, [ipc]);
+
+    const handleRefreshAccounts = async () => {
+        if (!ipc) return;
+        setLoadingAccounts(true);
+        try {
+            await ipc.invoke('refresh-all');
+            const accs = await ipc.invoke('get-accounts');
+            setAccounts(accs || []);
+        } finally {
+            setLoadingAccounts(false);
+        }
+    };
+
+    const handleRemoveAccount = async (id: string) => {
+        if (!ipc) return;
+        await ipc.invoke('remove-account', id);
+        const accs = await ipc.invoke('get-accounts');
+        setAccounts(accs || []);
+    };
+
+    const handleStartAuth = () => {
+        if (!ipc) return;
+        ipc.send('start-auth');
+    };
+
+    const handleAddGeminiAccount = async () => {
+        if (!ipc) return;
+        try {
+            await ipc.invoke('add-gemini-account');
+            const status = await ipc.invoke('get-gemini-status');
+            setGeminiStatus(status);
+        } catch (e) {
+            console.error("Failed to add gemini account", e);
+        }
+    };
+
+    const handleRemoveGeminiAccount = async (accountId: string) => {
+        if (!ipc) return;
+        try {
+            await ipc.invoke('remove-gemini-account', accountId);
+            const status = await ipc.invoke('get-gemini-status');
+            setGeminiStatus(status);
+        } catch (e) {
+            console.error("Failed to remove gemini account", e);
+        }
+    };
 
     const loadProviders = async () => {
         // Logic to merge real providers with MOCK_PROVIDERS would go here
@@ -151,6 +202,9 @@ export function AccountProviders() {
         if (id === 'antigravity' && ipc) {
             ipc.invoke('update-settings', { ...settings, zenithEnabled: checked });
             setSettings({ ...settings, zenithEnabled: checked });
+        } else if (id === 'gemini' && ipc) {
+            ipc.invoke('update-settings', { ...settings, geminiEnabled: checked });
+            setSettings({ ...settings, geminiEnabled: checked });
         }
     };
 
@@ -210,7 +264,7 @@ export function AccountProviders() {
                         {providers.map(provider => {
                             const Icon = provider.icon;
                             const isSelected = selectedProviderId === provider.id;
-                            const subtitle = provider.description?.split('—')[0]?.trim() || provider.description;
+                            const statusText = provider.enabled ? 'Connected' : 'Not detected';
                             return (
                                 <button
                                     key={provider.id}
@@ -219,7 +273,7 @@ export function AccountProviders() {
                                     onDragStart={() => setDraggingId(provider.id)}
                                     onDragOver={(e) => e.preventDefault()}
                                     onDrop={() => handleReorder(provider.id)}
-                                    className={`w-[calc(100%-8px)] mr-2 flex items-center gap-3 px-3 pr-4 py-2.5 rounded-xl transition-all text-left group border overflow-visible ${isSelected
+                                    className={`w-[calc(100%-12px)] mr-3 flex items-center gap-3 px-3 pr-5 py-2.5 rounded-xl transition-all text-left group border overflow-visible ${isSelected
                                         ? 'bg-white/90 dark:bg-indigo-500/20 text-slate-900 dark:text-indigo-100 border-indigo-500/40 ring-1 ring-indigo-500/30 shadow-sm'
                                         : 'text-slate-600 dark:text-slate-400 border-transparent hover:bg-white/70 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-slate-200'
                                         }`}
@@ -234,7 +288,7 @@ export function AccountProviders() {
                                             <Icon className="w-4 h-4" />
                                         )}
                                     </div>
-                                    <div className="flex-1 min-w-0">
+                                    <div className="flex-1 min-w-0 pr-2">
                                         <div className="flex items-center justify-between">
                                             <span className={`text-[12px] font-medium leading-none ${isSelected ? 'text-slate-900 dark:text-indigo-100' : ''}`}>
                                                 {provider.name}
@@ -243,11 +297,15 @@ export function AccountProviders() {
                                                 <div className={`w-1.5 h-1.5 rounded-full transition-opacity ${provider.enabled ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)] opacity-100' : 'opacity-0'}`} />
                                             </div>
                                         </div>
-                                        <p className={`text-[10px] truncate mt-1 pr-2 font-normal leading-tight ${isSelected ? 'text-slate-600 dark:text-indigo-300/60' : 'opacity-60'}`}>
-                                            {subtitle}
-                                        </p>
+                                        <div className={`text-[10px] mt-1 pr-2 font-normal leading-tight flex items-center gap-2 ${isSelected ? 'text-slate-600 dark:text-indigo-300/60' : 'opacity-70'}`}>
+                                            <span className={provider.enabled ? 'text-green-600/80 dark:text-green-400/80' : ''}>
+                                                {statusText}
+                                            </span>
+                                            <span className="w-px h-2.5 bg-white/10" />
+                                            <TimeAgo date={provider.updatedAt} className="opacity-80" prefix="Updated" />
+                                        </div>
                                     </div>
-                                    <div className="w-3 h-3 ml-1">
+                                    <div className="w-3 h-3 ml-1 flex items-center justify-center shrink-0">
                                         <ChevronRight className={`w-3 h-3 transition-opacity ${isSelected ? 'text-indigo-400/50 opacity-100' : 'opacity-0'}`} />
                                     </div>
                                 </button>
@@ -343,87 +401,42 @@ export function AccountProviders() {
                     </div>
                 ) : selectedProvider ? (
                     <>
-                        {/* Header */}
-                        <div className="p-5 pb-3 border-b border-white/5 bg-background/40 backdrop-blur-sm sticky top-0 z-10 w-full shrink-0">
-                            <div className="flex items-center justify-between w-full">
-                                <div className="flex items-center gap-4 min-w-0">
-                                    <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-white/10 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
-                                        {(() => {
-                                            const Icon = selectedProvider.icon;
-                                            return selectedProvider.iconFile ? (
-                                                <img src={selectedProvider.iconFile} alt={selectedProvider.name} className="w-6 h-6 object-contain brightness-0 dark:invert" />
-                                            ) : (
-                                                <Icon className="w-6 h-6 text-indigo-400" />
-                                            );
-                                        })()}
-                                    </div>
-                                    <div className="min-w-0">
-                                        <h2 className="text-xl font-semibold tracking-tight truncate">{selectedProvider.name}</h2>
-                                        <div className="flex items-center gap-3 mt-1 text-[10px] text-muted-foreground whitespace-nowrap">
-                                            <div className="flex items-center gap-1.5">
-                                                <div className={`w-1.5 h-1.5 rounded-full ${selectedProvider.enabled ? 'bg-green-500' : 'bg-muted-foreground/30'}`} />
-                                                <span className={selectedProvider.enabled ? 'text-green-500/90 font-medium' : ''}>
-                                                    {selectedProvider.enabled ? 'Enabled' : 'Disabled'}
-                                                </span>
-                                            </div>
-                                            <span className="w-px h-2.5 bg-white/10" />
-                                            <TimeAgo date={selectedProvider.updatedAt} />
-                                            {selectedProvider.statusMessage && (
-                                                <>
-                                                    <span className="w-px h-2.5 bg-white/10" />
-                                                    <span className="text-indigo-400/90 font-medium">{selectedProvider.statusMessage}</span>
-                                                </>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
+                        {/* Zenith/Antigravity Config View */}
+                        {selectedProvider.id === 'antigravity' && (
+                            <AntigravityConfigView
+                                provider={selectedProvider}
+                                onToggle={handleToggle}
+                                accounts={accounts}
+                                loading={loadingAccounts}
+                                onRefresh={handleRefreshAccounts}
+                                onRemove={handleRemoveAccount}
+                                onAdd={handleStartAuth}
+                            />
+                        )}
 
-                                <div className="flex items-center shrink-0 ml-4">
-                                    <Switch
-                                        checked={selectedProvider.enabled}
-                                        onCheckedChange={(c) => handleToggle(selectedProvider.id, c)}
-                                    />
+                        {/* Gemini Config View */}
+                        {selectedProvider.id === 'gemini' && (
+                            <GeminiConfigView
+                                provider={selectedProvider}
+                                onToggle={handleToggle}
+                                geminiStatus={geminiStatus}
+                                onAddAccount={handleAddGeminiAccount}
+                                onRemoveAccount={handleRemoveGeminiAccount}
+                            />
+                        )}
+
+                        {/* Generic Provider Settings Placeholder */}
+                        {selectedProvider.id !== 'antigravity' && selectedProvider.id !== 'gemini' && (
+                            <div className="flex flex-col items-center justify-center py-12 text-center opacity-40">
+                                <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-3">
+                                    <Settings2 className="w-5 h-5" />
                                 </div>
+                                <p className="text-[12px] font-medium">Configuration not available</p>
+                                <p className="text-[10px] max-w-[200px] mt-1">
+                                    This provider has not been detected locally or via API connection.
+                                </p>
                             </div>
-                        </div>
-
-                        {/* Content Body */}
-                        <div className="p-6 space-y-6 animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out transform-gpu">
-
-                            {/* Zenith Special Content: Accounts Manager */}
-                            {selectedProvider.id === 'antigravity' && selectedProvider.enabled && (
-                                <div className="space-y-4">
-                                    <div className="flex items-center justify-between">
-                                        <h3 className="text-[13px] font-semibold text-foreground">Active Accounts</h3>
-                                    </div>
-
-                                    <AccountsManager />
-
-                                    <div className="p-3 bg-blue-500/5 dark:bg-blue-500/10 border border-blue-500/20 rounded-lg space-y-1.5">
-                                        <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                                            <Info className="w-4 h-4" />
-                                            <h4 className="text-[11px] font-semibold uppercase tracking-tight">Antigravity Quota Monitoring</h4>
-                                        </div>
-                                        <p className="text-[10px] text-blue-700/80 dark:text-blue-300/70 leading-relaxed px-1">
-                                            Track quotas and usage. Use this dashboard to monitor token availability.
-                                        </p>
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Generic Provider Settings Placeholder */}
-                            {selectedProvider.id !== 'antigravity' && (
-                                <div className="flex flex-col items-center justify-center py-12 text-center opacity-40">
-                                    <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-3">
-                                        <Settings2 className="w-5 h-5" />
-                                    </div>
-                                    <p className="text-[12px] font-medium">Configuration not available</p>
-                                    <p className="text-[10px] max-w-[200px] mt-1">
-                                        This provider has not been detected locally or via API connection.
-                                    </p>
-                                </div>
-                            )}
-                        </div>
+                        )}
                     </>
                 ) : null}
             </div>

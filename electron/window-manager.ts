@@ -106,6 +106,13 @@ export function createSettingsWindow(tab?: string) {
 
     settingsWindow.loadURL(startURL);
 
+
+    // FORCE Open DevTools in development for debugging
+    if (true) { // Changed from isDev to true for debugging
+        setTimeout(() => {
+            settingsWindow.webContents.openDevTools({ mode: 'detach' });
+        }, 1000);
+    }
     if (tab) {
         settingsWindow.webContents.once('did-finish-load', () => {
             settingsWindow?.webContents.send('navigate-tab', tab);
@@ -124,6 +131,7 @@ export function createSettingsWindow(tab?: string) {
 
     return settingsWindow;
 }
+
 
 export function createNexusWindow() {
     if (nexusWindow && !nexusWindow.isDestroyed()) {

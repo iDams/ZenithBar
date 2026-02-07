@@ -7,6 +7,14 @@
   "description": "ZenithBar account manager with quota monitoring",
   "author": "Marco Astorga",
   "main": "electron/dist/main.js",
+  "build": {
+    "mac": {
+      "sign": false,
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    }
+  },
   "scripts": {
     "dev": "concurrently -k \"vite\" \"tsc -p electron/tsconfig.json -w\" \"wait-on tcp:5173 && cross-env NODE_ENV=development electron .\"",
     "build": "tsc -b && vite build && tsc -p electron/tsconfig.json && electron-builder",

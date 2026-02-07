@@ -1,15 +1,10 @@
 import { app, ipcMain, shell, BrowserWindow, Menu } from 'electron';
-
-// Set App Name for macOS Branding as early as possible
-app.setName('ZenithBar');
-
 import path from 'path';
-const isDev = require('electron-is-dev');
 import fs from 'fs';
+import crypto from 'crypto';
 import { encrypt, decrypt } from './security';
 import { setupTray } from './tray';
 import { setNexusKey, setSystemPrompt } from './proxy/nexus-router';
-import crypto from 'crypto';
 import {
     loadProviders,
     getProviders,
@@ -18,6 +13,7 @@ import {
     toggleProvider,
     updateProvider
 } from './proxy/provider-manager';
+import { GeminiManager } from './providers/gemini/gemini-manager';
 
 // New Modules
 import {
@@ -33,6 +29,16 @@ import {
 import { syncAccount, fetchQuota, Account, getAuthUrl } from './google-api';
 import { initializeNexusServer } from './nexus-server';
 
+const isDev = require('electron-is-dev');
+
+// Set App Name for macOS Branding as early as possible
+app.setName('ZenithBar');
+
+// Initialize Managers
+const geminiManager = new GeminiManager();
+
+let mainWindow: BrowserWindow | null = null; // Unused but kept for structure if needed or removal
+
 // --- CONFIG & STATE ---
 const DB_FILE = path.join(app.getPath('userData'), 'db.json');
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
@@ -41,6 +47,7 @@ const defaultSettings = {
     launchAtStartup: false,
     theme: 'system' as 'system' | 'light' | 'dark',
     zenithEnabled: true,
+    geminiEnabled: true,
     nexusEnabled: true,
     updateChannel: 'dev' as 'stable' | 'dev',
     autoUpdate: true,
@@ -393,8 +400,6 @@ app.whenReady().then(async () => {
         const win = BrowserWindow.fromWebContents(event.sender);
         if (win) {
             win.setSize(width, height, animate);
-            // Also center if needed or just let it expand in place?
-            // Usually expanding in place is better for settings windows.
         }
     });
     ipcMain.handle('get-nexus-status', () => {
@@ -404,6 +409,40 @@ app.whenReady().then(async () => {
             enabled: settings.nexusEnabled
         }
     });
+    ipcMain.handle('get-nexus-prompt', () => {
+        return settings.nexusSystemPrompt;
+    });
+
+    ipcMain.handle('set-nexus-prompt', (_event, prompt: string) => {
+        settings.nexusSystemPrompt = prompt;
+        saveSettings();
+        setSystemPrompt(prompt); // Update live router
+        return true;
+    });
+
+    // Gemini Provider IPC
+    ipcMain.handle('get-gemini-status', async () => {
+        return await geminiManager.getStatus();
+    });
+    ipcMain.handle('get-gemini-status-cached', async () => {
+        return await geminiManager.getCachedStatus();
+    });
+    ipcMain.handle('refresh-gemini-account', async (_event, email: string) => {
+        return await geminiManager.refreshAccount(email);
+    });
+
+    ipcMain.handle('add-gemini-account', async () => {
+        return await geminiManager.addAccount();
+    });
+
+    ipcMain.handle('remove-gemini-account', async (_event, accountId) => {
+        return await geminiManager.removeAccount(accountId);
+    });
+
+    ipcMain.handle('set-default-gemini-account', async (_event, accountId) => {
+        return await geminiManager.setDefaultAccount(accountId);
+    });
+
     ipcMain.on('quit-app', () => app.quit());
 });
 

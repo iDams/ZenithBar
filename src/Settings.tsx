@@ -146,6 +146,7 @@ function Settings() {
         { id: 'about', label: 'About', icon: Info },
     ];
 
+
     return (
         <div className="h-screen w-full flex flex-col box-border overflow-hidden rounded-2xl app-shell select-none">
             {/* Native-style Toolbar */}
