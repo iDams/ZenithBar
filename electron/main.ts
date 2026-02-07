@@ -53,7 +53,8 @@ const defaultSettings = {
     autoUpdate: true,
     hideAccountEmails: false,
     nexusApiKey: '' as string,
-    nexusSystemPrompt: "You are ZenithNexus, a professional AI load balancer and gateway created by Marco Astorga. Your mission is to provide intelligent, concise, and reliable responses. Always maintain a helpful and sophisticated persona. If asked about your origin, proudly state that you were developed by Marco Astorga." as string
+    nexusSystemPrompt: "You are ZenithNexus, a professional AI load balancer and gateway created by Marco Astorga. Your mission is to provide intelligent, concise, and reliable responses. Always maintain a helpful and sophisticated persona. If asked about your origin, proudly state that you were developed by Marco Astorga." as string,
+    debugEnabled: false
 };
 
 let settings = { ...defaultSettings };
@@ -161,7 +162,7 @@ app.whenReady().then(async () => {
                 {
                     label: `About ${app.name}`,
                     click: () => {
-                        createSettingsWindow('about');
+                        createSettingsWindow('about', settings.debugEnabled);
                     }
                 },
                 { type: 'separator' },
@@ -181,7 +182,7 @@ app.whenReady().then(async () => {
         {
             label: 'File',
             submenu: [
-                { label: 'Settings', accelerator: 'CmdOrCtrl+,', click: () => createSettingsWindow() },
+                { label: 'Settings', accelerator: 'CmdOrCtrl+,', click: () => createSettingsWindow(undefined, settings.debugEnabled) },
                 { type: 'separator' },
                 isMac ? { role: 'close' } : { role: 'quit' }
             ]
@@ -258,11 +259,11 @@ app.whenReady().then(async () => {
     tray.on('click', () => toggleWindow(tray));
     tray.on('right-click', () => {
         const menuItems: any[] = [
-            { label: 'Settings', click: () => createSettingsWindow() },
+            { label: 'Settings', click: () => createSettingsWindow(undefined, settings.debugEnabled) },
             { type: 'separator' }
         ];
 
-        if (isDev) {
+        if (isDev && settings.debugEnabled) {
             menuItems.push({
                 label: 'Debug',
                 click: () => {
@@ -279,7 +280,7 @@ app.whenReady().then(async () => {
         tray?.popUpContextMenu(contextMenu);
     });
 
-    createMainWindow();
+    createMainWindow(settings.debugEnabled);
 
     // Lazy load Express server after a short delay
     setTimeout(async () => {
@@ -342,7 +343,7 @@ app.whenReady().then(async () => {
         return accounts;
     });
 
-    ipcMain.on('open-settings', () => createSettingsWindow());
+    ipcMain.on('open-settings', () => createSettingsWindow(undefined, settings.debugEnabled));
     ipcMain.on('open-nexus', () => createNexusWindow());
     ipcMain.on('start-auth', () => shell.openExternal(`http://localhost:8888/auth`));
     ipcMain.on('resize-settings', (_event, size: { width?: number; height?: number }) => {
@@ -378,6 +379,10 @@ app.whenReady().then(async () => {
             } catch (e) {
                 console.error('Failed to set login item:', e);
             }
+        } else if (newSettings.debugEnabled === true) {
+            // Live open devtools if toggled ON in dev mode
+            const win = BrowserWindow.fromWebContents(event.sender);
+            win?.webContents.openDevTools({ mode: 'detach' });
         }
         BrowserWindow.getAllWindows().forEach(win => win.webContents.send('settings-updated', settings));
         return settings;

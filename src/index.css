@@ -1,3 +1,7 @@
+/* UNUSED - Estilos obsoletos migrados a Tailwind CSS y Main.css */
+/* Este archivo no es importado en ningún lugar del proyecto */
+
+/*
 :root {
   font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
@@ -66,3 +70,4 @@ button:focus-visible {
     background-color: #f9f9f9;
   }
 }
+*/

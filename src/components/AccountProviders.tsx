@@ -208,10 +208,12 @@ export function AccountProviders() {
         }
     };
 
+    // UNUSED - Función esqueleto para agregar nuevos proveedores
+    // TODO: Implementar funcionalidad completa de agregar proveedores personalizados
     const handleAddProvider = async () => {
         if (!newName || !newKey || !newModel) return;
 
-        // In a real impl, we'd save to backend. 
+        // In a real impl, we'd save to backend.
         // For now, let's just mock add it to the list or log it.
         // if (ipc) await ipc.invoke('add-provider', ...);
 
@@ -317,6 +319,7 @@ export function AccountProviders() {
 
             {/* Detail View */}
             <div className="flex-1 flex flex-col bg-background/20 overflow-y-auto hide-scrollbar">
+                {/* UNUSED - UI esqueleto para agregar nuevos proveedores (funcionalidad no implementada) */}
                 {selectedProviderId === 'new' ? (
                     <div className="p-8 space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <div>

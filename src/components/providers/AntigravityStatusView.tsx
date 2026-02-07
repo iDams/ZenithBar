@@ -124,7 +124,7 @@ export function AntigravityStatusView({
         <ProviderAccountCard
             innerRef={setNodeRef}
             style={style}
-            className="mb-2 last:mb-0 w-full max-w-[560px] mx-auto"
+            className="mb-2 last:mb-0 w-full max-w-[320px] mx-auto"
             isDragging={isDragging}
             handleProps={{
                 onClick: () => onToggle(account.id),
@@ -169,4 +169,3 @@ export function AntigravityStatusView({
         />
     );
 }
-

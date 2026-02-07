@@ -220,7 +220,7 @@ function App() {
       {/* SIDEBAR RAIL */}
       <div className="w-[50px] bg-muted/20 dark:bg-black/30 border-r border-white/10 dark:border-white/10 flex flex-col items-center py-3 gap-3 shrink-0 drag-region z-20">
         {/* App Logo / Home */}
-        <div className="mb-2 opacity-80 hover:opacity-100 transition-opacity cursor-pointer" onClick={() => setActiveView('home')}>
+        <div className="mb-2 opacity-80 hover:opacity-100 transition-opacity cursor-pointer no-drag-region" onClick={() => setActiveView('home')}>
           <img src="/Zenith.svg" alt="Zenith" className="h-6 w-6 dark:invert dark:brightness-200" />
         </div>
 
@@ -262,18 +262,18 @@ function App() {
       </div>
 
       {/* SUB-HEADER & CONTENT AREA */}
-      <div className="flex-1 flex flex-col min-w-0 bg-background/50">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-background/50">
         {/* Header is now just title for the active view, or we can keep it minimal */}
         <header className="flex justify-between items-center px-5 pt-4 pb-2 shrink-0 drag-region">
           <h1 className="text-sm font-semibold tracking-tight opacity-90">
             {activeView === 'home' ? 'Home' :
               activeView === 'antigravity' ? 'Antigravity' :
-                activeView === 'gemini' ? 'Gemini Quota' : 'Dashboard'}
+                activeView === 'gemini' ? 'Gemini CLI' : 'Dashboard'}
           </h1>
         </header>
 
         <ScrollArea className="flex-1 w-full">
-          <div className="px-5 pt-0 pb-20">
+          <div className="pl-5 pr-6 pt-0 pb-20">
             {/* VIEW: HOME */}
             {activeView === 'home' && (
               <div className="grid gap-4">
@@ -339,6 +339,7 @@ function App() {
                         items={accounts.map(a => a.id)}
                         strategy={verticalListSortingStrategy}
                       >
+                        <div className="pr-3"> {/* Margen derecho para evitar que las cards se peguen al borde */}
                         {accounts.map(account => (
                           <AntigravityStatusView
                             key={account.id}
@@ -350,6 +351,7 @@ function App() {
                             onRefresh={handleRefresh}
                           />
                         ))}
+                        </div> {/* Fin del contenedor con margen derecho */}
                       </SortableContext>
                     </DndContext>
 

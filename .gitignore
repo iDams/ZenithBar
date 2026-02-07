@@ -34,4 +34,5 @@ db.json
 
 # Environment Variables
 .env
-.env.*
+.env.
+AntigravityChecker.code-workspace

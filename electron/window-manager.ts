@@ -19,7 +19,7 @@ export function getSettingsWindow() {
     return settingsWindow;
 }
 
-export function createMainWindow() {
+export function createMainWindow(debugEnabled: boolean = false) {
     mainWindow = new BrowserWindow({
         width: WINDOW_WIDTH,
         height: WINDOW_HEIGHT,
@@ -48,6 +48,9 @@ export function createMainWindow() {
     // The window will be shown by tray click (showWindow) which handles positioning
     mainWindow.on('ready-to-show', () => {
         // Ready
+        if (isDev && debugEnabled) {
+            mainWindow?.webContents.openDevTools({ mode: 'detach' });
+        }
     });
 
     mainWindow.on('blur', () => {
@@ -70,7 +73,7 @@ const handleSubWindowBlur = () => {
     }, 150);
 };
 
-export function createSettingsWindow(tab?: string) {
+export function createSettingsWindow(tab?: string, debugEnabled: boolean = false) {
     if (settingsWindow && !settingsWindow.isDestroyed()) {
         settingsWindow.show();
         settingsWindow.focus();
@@ -108,9 +111,9 @@ export function createSettingsWindow(tab?: string) {
 
 
     // FORCE Open DevTools in development for debugging
-    if (true) { // Changed from isDev to true for debugging
+    if (isDev && debugEnabled) {
         setTimeout(() => {
-            settingsWindow.webContents.openDevTools({ mode: 'detach' });
+            settingsWindow?.webContents.openDevTools({ mode: 'detach' });
         }, 1000);
     }
     if (tab) {

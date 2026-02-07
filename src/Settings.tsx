@@ -18,6 +18,7 @@ interface Settings {
     updateChannel: 'stable' | 'dev';
     autoUpdate: boolean;
     hideAccountEmails: boolean;
+    debugEnabled?: boolean;
 }
 
 type Tab = 'general' | 'providers' | 'display' | 'advanced' | 'about';
@@ -72,7 +73,8 @@ function Settings() {
         nexusEnabled: true,
         updateChannel: 'stable',
         autoUpdate: true,
-        hideAccountEmails: false
+        hideAccountEmails: false,
+        debugEnabled: false
     });
     const [activeTab, setActiveTab] = useState<Tab>(getInitialTab());
     const [aboutPanel, setAboutPanel] = useState<AboutPanel>(null);
@@ -460,6 +462,24 @@ function Settings() {
                                 />
                             </CardContent>
                         </Card>
+
+                        {import.meta.env.DEV && (
+                            <>
+                                <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Development</h3>
+                                <Card className="bg-background/40 border-muted-foreground/10">
+                                    <CardContent className="p-4 flex items-center justify-between">
+                                        <div className="space-y-1">
+                                            <Label className="text-[12px] font-semibold">Enable Debug Mode</Label>
+                                            <p className="text-[11px] text-muted-foreground">Access dev tools and debug menus.</p>
+                                        </div>
+                                        <Switch
+                                            checked={settings.debugEnabled || false}
+                                            onCheckedChange={(val) => handleChange('debugEnabled', val)}
+                                        />
+                                    </CardContent>
+                                </Card>
+                            </>
+                        )}
                     </div>
                 )}
 

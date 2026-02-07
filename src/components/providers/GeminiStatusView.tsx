@@ -70,7 +70,7 @@ function GeminiAccountCard({ account, isExpanded, onToggle, loading, onRefresh, 
         <ProviderAccountCard
             innerRef={setNodeRef}
             style={style}
-            className="mb-2 last:mb-0 w-full max-w-[560px] mx-auto"
+            className="mb-2 last:mb-0 w-full max-w-[320px] mx-auto"
             isDragging={isDragging}
             handleProps={{
                 onClick: () => onToggle(id),
@@ -264,6 +264,7 @@ export function GeminiStatusView({
                 items={accounts.map((acc: any) => acc.accountId || acc.accountEmail)}
                 strategy={verticalListSortingStrategy}
             >
+                <div className="pr-3"> {/* Margen derecho para evitar que las cards se peguen al borde */}
                 {accounts.map((account: any, index: number) => (
                     <GeminiAccountCard
                         key={account.accountId || index}
@@ -276,6 +277,7 @@ export function GeminiStatusView({
                         loading={loading}
                     />
                 ))}
+                </div> {/* Fin del contenedor con margen derecho */}
             </SortableContext>
         </DndContext>
     );
