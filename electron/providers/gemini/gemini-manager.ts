@@ -5,6 +5,7 @@ import { app } from 'electron';
 import { GeminiAuth } from './gemini-auth';
 import { GeminiApi } from './gemini-api';
 import { GeminiStatusSnapshot } from './gemini-types';
+import { getMainWindow } from '../../window-manager';
 
 export class GeminiManager {
     private auth: GeminiAuth;
@@ -388,19 +389,29 @@ export class GeminiManager {
         // 1. Clean existing legacy creds to force prompt
         const legacyPath = path.join(os.homedir(), '.gemini/oauth_creds.json');
         if (fs.existsSync(legacyPath)) {
-            // Backup or just delete? Let's backup just in case
             const backupPath = legacyPath + '.bak';
             fs.copyFileSync(legacyPath, backupPath);
             fs.unlinkSync(legacyPath);
         }
 
         // 2. Start OAuth Flow (In-app, browser-based)
-        const success = await this.auth.startOAuthFlow();
-        if (!success) return false;
+        try {
+            const success = await this.auth.startOAuthFlow();
+            if (!success) {
+                const wins = [getMainWindow()]; // Add settings window if needed
+                wins.forEach(w => w?.webContents.send('gemini-error', 'OAuth Flow failed to start or complete. Check terminal logs if available.'));
+                return false;
+            }
 
-        // 3. Post-process (Save to warehouse)
-        // Note: startOAuthFlow already writes to legacyPath
-        return await this.processNewCredentials(legacyPath);
+            // 3. Post-process (Save to warehouse)
+            // Note: startOAuthFlow already writes to legacyPath
+            return await this.processNewCredentials(legacyPath);
+        } catch (e: any) {
+            console.error('[GeminiManager] Add Account failed:', e);
+            const wins = [getMainWindow()];
+            wins.forEach(w => w?.webContents.send('gemini-error', `Failed to add account: ${e.message || e}`));
+            return false;
+        }
     }
 
     private async processNewCredentials(credsPath: string): Promise<boolean> {

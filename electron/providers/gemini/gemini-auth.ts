@@ -112,23 +112,69 @@ export class GeminiAuth {
     }
 
     private extractOAuthCredentials(): OAuthClientCredentials | null {
+        let binPath = '';
         try {
-            const binPath = require('child_process').execSync('which gemini', { encoding: 'utf8' }).trim();
-            if (binPath) {
+            binPath = require('child_process').execSync('which gemini', { encoding: 'utf8' }).trim();
+        } catch (e) {
+            console.error('[GeminiAuth] "which gemini" failed:', e);
+            // Fallback for NVM or common paths if 'which' fails in non-shell env
+            const commonPaths = [
+                '/usr/local/bin/gemini',
+                path.join(os.homedir(), '.nvm/versions/node/v*/bin/gemini'), // Wildcard handling needed? execSync handles glob if shell=true
+                path.join(os.homedir(), '.npm-global/bin/gemini') // Common npm global prefix
+            ];
+            // We can't easily check wildcards with fs.exists. 
+            // Let's rely on the error being thrown if we can't find it.
+        }
+
+        if (binPath) {
+            try {
                 const realPath = fs.realpathSync(binPath);
                 const binDir = path.dirname(realPath);
-                const candidate1 = path.join(binDir, '../node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js');
-                const candidate2 = path.join(binDir, '../../gemini-cli-core/dist/src/code_assist/oauth2.js');
+                console.log('[GeminiAuth] Found gemini binary at:', binPath, '=>', realPath);
 
-                if (fs.existsSync(candidate1)) return this.parseOAuthFile(candidate1);
-                if (fs.existsSync(candidate2)) return this.parseOAuthFile(candidate2);
+                // Candidates for global install
+                // 1. sibling node_modules (common in npm -g)
+                // 2. recursive up checks
+                const candidates = [
+                    path.join(binDir, '../node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js'),
+                    path.join(binDir, '../../gemini-cli-core/dist/src/code_assist/oauth2.js'), // Linked
+                    path.join(binDir, '../lib/node_modules/@google/gemini-cli/node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js'), // Alt structure
+                    path.join(binDir, '../../lib/node_modules/@google/gemini-cli/node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js') // Alt structure
+                ];
+
+                for (const candidate of candidates) {
+                    if (fs.existsSync(candidate)) return this.parseOAuthFile(candidate);
+                }
+                console.error('[GeminiAuth] Gemini binary found but oauth2.js not found in expected locations relative to it.');
+            } catch (e) {
+                console.error('[GeminiAuth] Error resolving gemini binary path:', e);
+            }
+        }
+
+        // Hardcoded fallbacks
+        const globalCandidates = [
+            '/usr/local/lib/node_modules/@google/gemini-cli/node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js',
+            path.join(os.homedir(), '.nvm/versions/node/*/lib/node_modules/@google/gemini-cli/node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js') // Won't work with fs.exists directly
+        ];
+
+        if (fs.existsSync(globalCandidates[0])) {
+            return this.parseOAuthFile(globalCandidates[0]);
+        }
+
+        // Final attempt: Try to find NVM versions manually
+        try {
+            const nvmDir = path.join(os.homedir(), '.nvm/versions/node');
+            if (fs.existsSync(nvmDir)) {
+                const versions = fs.readdirSync(nvmDir);
+                for (const version of versions) {
+                    const candidate = path.join(nvmDir, version, 'lib/node_modules/@google/gemini-cli/node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js');
+                    if (fs.existsSync(candidate)) return this.parseOAuthFile(candidate);
+                }
             }
         } catch (e) { }
 
-        if (fs.existsSync('/usr/local/lib/node_modules/@google/gemini-cli/node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js')) {
-            return this.parseOAuthFile('/usr/local/lib/node_modules/@google/gemini-cli/node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js');
-        }
-
+        console.error('[GeminiAuth] Could not locate oauth2.js. Please install Gemini CLI using `npm install -g @google/gemini-cli`');
         return null;
     }
 
@@ -179,6 +225,11 @@ export class GeminiAuth {
                         }, 1000);
                     }
                 }
+            });
+
+            server.on('error', (e: any) => {
+                console.error('[GeminiAuth] Local server error:', e);
+                resolve(false);
             });
 
             server.listen(PORT, () => {

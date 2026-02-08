@@ -357,23 +357,21 @@ function Settings() {
                             </Card>
                         </div>
 
-                        {import.meta.env.DEV && (
-                            <div className="space-y-4">
-                                <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Development</h3>
-                                <Card className="bg-background/40 border-muted-foreground/10">
-                                    <CardContent className="p-4 flex items-center justify-between">
-                                        <div className="space-y-1">
-                                            <Label className="text-[12px] font-semibold">Enable Debug Mode</Label>
-                                            <p className="text-[11px] text-muted-foreground">Access dev tools and debug menus.</p>
-                                        </div>
-                                        <Switch
-                                            checked={settings.debugEnabled || false}
-                                            onCheckedChange={(val) => handleChange('debugEnabled', val)}
-                                        />
-                                    </CardContent>
-                                </Card>
-                            </div>
-                        )}
+                        <div className="space-y-4">
+                            <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Development</h3>
+                            <Card className="bg-background/40 border-muted-foreground/10">
+                                <CardContent className="p-4 flex items-center justify-between">
+                                    <div className="space-y-1">
+                                        <Label className="text-[12px] font-semibold">Enable Debug Mode</Label>
+                                        <p className="text-[11px] text-muted-foreground">Access dev tools and debug menus.</p>
+                                    </div>
+                                    <Switch
+                                        checked={settings.debugEnabled || false}
+                                        onCheckedChange={(val) => handleChange('debugEnabled', val)}
+                                    />
+                                </CardContent>
+                            </Card>
+                        </div>
                     </div>
                 )}
 

@@ -60,11 +60,9 @@ export function createMainWindow(debugEnabled: boolean = false) {
     // The window will be shown by tray click (showWindow) which handles positioning
     mainWindow.on('ready-to-show', () => {
         // Ready
-        /*
         if (debugEnabled) {
             mainWindow?.webContents.openDevTools({ mode: 'detach' });
         }
-        */
     });
 
     mainWindow.on('blur', () => {
@@ -125,13 +123,11 @@ export function createSettingsWindow(tab?: string, debugEnabled: boolean = false
 
 
     // FORCE Open DevTools for debugging if enabled
-    /*
     if (debugEnabled) {
         setTimeout(() => {
             settingsWindow?.webContents.openDevTools({ mode: 'detach' });
         }, 1000);
     }
-    */
     if (tab) {
         settingsWindow.webContents.once('did-finish-load', () => {
             settingsWindow?.webContents.send('navigate-tab', tab);

@@ -1,5 +1,17 @@
 [
     {
+        "version": "0.3.2-release0207",
+        "date": "2026-02-07",
+        "type": "release",
+        "summary": "Production fixes for Nexus view, Gemini authentication, and Debug Mode.",
+        "notes": [
+            "Nexus View: Restored embedded view integration and fixed header title.",
+            "Gemini CLI: Fixed 'Add Account' in production by improve OAuth path detection and adding IPC error broadcasting.",
+            "Debug Mode: Exposed 'Enable Debug Mode' settings in production builds for easier troubleshooting.",
+            "DevTools: Linked Debug Mode toggle to immediate DevTools open/close action."
+        ]
+    },
+    {
         "version": "0.3.1-release0207",
         "date": "2026-02-07",
         "type": "release",

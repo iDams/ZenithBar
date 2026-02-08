@@ -3,7 +3,7 @@
   "productName": "ZenithBar",
   "private": false,
   "license": "MIT",
-  "version": "0.3.1-release0207",
+  "version": "0.3.2-release0207",
   "description": "ZenithBar account manager with quota monitoring",
   "author": "Marco Astorga",
   "main": "electron/dist/main.js",

@@ -3,7 +3,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Settings as SettingsIcon, RefreshCw, Home, Sparkles } from "lucide-react";
+import { Settings as SettingsIcon, RefreshCw, Home, Sparkles, Network, X } from "lucide-react";
 import { TimeAgo } from '@/components/TimeAgo';
 import './App.css'; // Keep for drag regions if any
 
@@ -13,6 +13,7 @@ import { AntigravityStatusView } from "./components/providers/AntigravityStatusV
 import { ProviderSummaryCard } from "./components/providers/ProviderSummaryCard";
 import { SUPPORTED_PROVIDERS } from './lib/providers';
 import type { Account } from './types/antigravity';
+import NexusProviders from './NexusProviders';
 
 // TYPES REMOVED - NOW IN src/types/antigravity.ts
 // HELPERS REMOVED - NOW IN src/components/providers/AntigravityStatusView.tsx
@@ -45,6 +46,7 @@ function App() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [activeView, setActiveView] = useState<string>('home');
+  const [showNexus, setShowNexus] = useState(false);
   const [enabledProviders, setEnabledProviders] = useState<string[]>(['antigravity']);
 
   const antigravitySummary = useMemo(() => {
@@ -353,6 +355,10 @@ function App() {
     ipcRenderer?.send('open-settings');
   };
 
+  const handleOpenNexus = () => {
+    setShowNexus(true);
+  };
+
 
   return (
     <div className="h-screen w-full flex box-border overflow-hidden rounded-2xl app-shell">
@@ -388,6 +394,9 @@ function App() {
 
         {/* Bottom Actions */}
         <div className="flex flex-col gap-2 no-drag-region pb-1">
+          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl opacity-60 hover:opacity-100" onClick={handleOpenNexus} title="Open Nexus Gateway">
+            <Network className="h-4 w-4" />
+          </Button>
           <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl opacity-60 hover:opacity-100" onClick={handleRefreshGlobal} disabled={globalLoading} title="Refresh All">
             <RefreshCw className={`h-4 w-4 ${globalLoading ? 'animate-spin' : ''}`} />
           </Button>
@@ -457,6 +466,7 @@ function App() {
                 </div>
               </div>
             )}
+
             {/* VIEW: ANTIGRAVITY */}
             {activeView === 'antigravity' && (
               <div className="flex flex-col gap-3 pt-2">
@@ -542,6 +552,25 @@ function App() {
       </div>
 
       <div className="hidden">{tick}</div>
+
+      {showNexus && (
+        <div className="absolute inset-0 bg-background/95 backdrop-blur-xl z-50 flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-200">
+          <div className="app-header flex items-center justify-between px-4 pt-4 pb-3 shrink-0 drag-region">
+            <div className="flex items-center gap-2">
+              <Network className="h-5 w-5 text-indigo-400" />
+              <h2 className="text-sm font-bold tracking-tight opacity-80">ZenithNexus</h2>
+            </div>
+            <Button variant="ghost" size="icon" onClick={() => setShowNexus(false)} className="no-drag-region hover:bg-red-500/10 hover:text-red-500 rounded-full h-7 w-7 transition-colors">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <ScrollArea className="flex-1 w-full">
+            <div className="px-5 pt-4 pb-6 w-full max-w-[720px] mx-auto">
+              <NexusProviders />
+            </div>
+          </ScrollArea>
+        </div>
+      )}
     </div>
   );
 }

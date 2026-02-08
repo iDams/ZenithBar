@@ -85,6 +85,7 @@ function loadSettings() {
             if (typeof settings.windowOpacity !== 'number') settings.windowOpacity = 1.0;
 
             // Force debug disabled in production
+            /*
             if (!isDev) {
                 const prevChannel = settings.updateChannel;
                 const prevDebug = settings.debugEnabled;
@@ -94,6 +95,7 @@ function loadSettings() {
                     saveSettings();
                 }
             }
+            */
             if (!settings.nexusApiKey) {
                 settings.nexusApiKey = generateNexusKey();
                 saveSettings();
@@ -202,6 +204,21 @@ ipcMain.handle('update-settings', (event, newSettings) => {
             mainWin.setOpacity(settings.windowOpacity);
         }
     }
+
+    // Toggle DevTools based on debugEnabled setting
+    const allWindows = [getMainWindow(), getSettingsWindow(), getNexusWindow(), getNexusProvidersWindow()];
+    allWindows.forEach(win => {
+        if (win && !win.isDestroyed()) {
+            if (settings.debugEnabled) {
+                // Only open if not already open to avoid resetting focus/layout
+                if (!win.webContents.isDevToolsOpened()) {
+                    win.webContents.openDevTools({ mode: 'detach' });
+                }
+            } else {
+                win.webContents.closeDevTools();
+            }
+        }
+    });
 
     // Broadcast update
     wins.forEach(w => {
@@ -323,11 +340,9 @@ ipcMain.on('resize-settings', (_event, size: { width?: number; height?: number }
 
 
 ipcMain.on('open-devtools', (event) => {
-    if (isDev) {
-        // Open for the sender window
-        const win = BrowserWindow.fromWebContents(event.sender);
-        win?.webContents.openDevTools({ mode: 'detach' });
-    }
+    // Open for the sender window
+    const win = BrowserWindow.fromWebContents(event.sender);
+    win?.webContents.openDevTools({ mode: 'detach' });
 });
 
 ipcMain.handle('get-providers', () => getProviders());
@@ -495,7 +510,14 @@ app.whenReady().then(async () => {
                 submenu: [
                     { role: 'reload' },
                     { role: 'forceReload' },
-                    ...(isDev ? [{ role: 'toggleDevTools' }] : []),
+                    {
+                        label: 'Toggle Developer Tools',
+                        accelerator: 'CmdOrCtrl+Option+I',
+                        click: () => {
+                            const win = BrowserWindow.getFocusedWindow();
+                            if (win) win.webContents.toggleDevTools();
+                        }
+                    },
                     { type: 'separator' },
                     { role: 'resetZoom' },
                     { role: 'zoomIn' },
@@ -560,16 +582,23 @@ app.whenReady().then(async () => {
                 { type: 'separator' }
             ];
 
-            if (isDev && settings.debugEnabled) {
-                menuItems.push({
-                    label: 'Debug',
-                    click: () => {
-                        const win = getMainWindow() || getSettingsWindow() || BrowserWindow.getFocusedWindow();
-                        win?.webContents.openDevTools({ mode: 'detach' });
+            menuItems.push({
+                label: 'Debug',
+                submenu: [
+                    {
+                        label: 'Open DevTools',
+                        click: () => {
+                            const win = getMainWindow() || getSettingsWindow() || BrowserWindow.getFocusedWindow();
+                            win?.webContents.openDevTools({ mode: 'detach' });
+                        }
+                    },
+                    {
+                        label: 'Open Logs',
+                        click: () => shell.openPath(app.getPath('userData'))
                     }
-                });
-                menuItems.push({ type: 'separator' });
-            }
+                ]
+            });
+            menuItems.push({ type: 'separator' });
 
             menuItems.push({ label: 'Quit', click: () => app.quit() });
 
