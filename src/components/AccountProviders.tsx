@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -16,6 +16,7 @@ import {
 
 import { AntigravityConfigView } from "./providers/AntigravityConfigView";
 import { GeminiConfigView } from "./providers/GeminiConfigView";
+import { ZaiConfigView } from "./providers/ZaiConfigView";
 import { TimeAgo } from './TimeAgo';
 
 
@@ -41,7 +42,7 @@ const MOCK_PROVIDERS: ProviderStatus[] = [
         name: 'Antigravity',
         description: 'Quota Monitoring Service',
         icon: Globe,
-        iconFile: '/icon/ProviderIcon-antigravity.svg',
+        iconFile: './icon/ProviderIcon-antigravity.svg',
         enabled: true,
         state: 'active',
         source: 'service',
@@ -55,10 +56,22 @@ const MOCK_PROVIDERS: ProviderStatus[] = [
         name: 'Gemini CLI',
         description: 'Multi-account Google Cloud assistance',
         icon: Globe,
-        iconFile: '/icon/ProviderIcon-gemini.svg',
+        iconFile: './icon/ProviderIcon-gemini.svg',
         enabled: true,
         state: 'active',
         source: 'system',
+        version: '1.0.0',
+        statusRequest: 'success'
+    },
+    {
+        id: 'zai',
+        name: 'z.ai',
+        description: 'Zhipu AI monitor',
+        icon: Globe,
+        iconFile: './icon/ProviderIcon-zai.svg',
+        enabled: true,
+        state: 'active',
+        source: 'api',
         version: '1.0.0',
         statusRequest: 'success'
     }
@@ -67,14 +80,14 @@ const MOCK_PROVIDERS: ProviderStatus[] = [
 // Provider Presets for New Form
 const PROVIDER_PRESETS: Record<string, { name: string; icon: any; iconFile?: string; defaultBase: string; defaultModel: string }> = {
     'openai': { name: 'OpenAI', icon: Zap, defaultBase: 'https://api.openai.com/v1', defaultModel: 'gpt-4o' },
-    'gemini': { name: 'Gemini', icon: Globe, iconFile: '/icon/ProviderIcon-gemini.svg', defaultBase: 'https://generativelanguage.googleapis.com/v1beta/openai/', defaultModel: 'gemini-2.0-flash-lite' },
-    'groq': { name: 'Groq', icon: Cpu, iconFile: '/icon/ProviderIcon-groq.svg', defaultBase: 'https://api.groq.com/openai/v1', defaultModel: 'openai/gpt-oss-120b' },
-    'deepseek': { name: 'DeepSeek', icon: Cpu, iconFile: '/icon/ProviderIcon-deepseek.svg', defaultBase: 'https://api.deepseek.com', defaultModel: 'deepseek-chat' },
-    'qwen': { name: 'Qwen', icon: Check, iconFile: '/icon/ProviderIcon-qwen.svg', defaultBase: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', defaultModel: 'qwen-flash' },
-    'cerebras': { name: 'Cerebras', icon: Zap, iconFile: '/icon/ProviderIcon-cerebras.svg', defaultBase: 'https://api.cerebras.ai/v1', defaultModel: 'gpt-oss-120b' },
-    'lmstudio': { name: 'LM Studio', icon: Server, iconFile: '/icon/ProviderIcon-lmstudio.svg', defaultBase: 'http://localhost:1234/v1', defaultModel: 'llama-3.2-1b-instruct' },
-    'local': { name: 'Local (Ollama)', icon: Server, iconFile: '/icon/ollama.svg', defaultBase: 'http://localhost:11434/v1', defaultModel: 'llama3' },
-    'anthropic': { name: 'Anthropic', icon: Zap, iconFile: '/icon/ProviderIcon-claude.svg', defaultBase: 'https://api.anthropic.com/v1', defaultModel: 'claude-3-opus-20240229' },
+    'gemini': { name: 'Gemini', icon: Globe, iconFile: './icon/ProviderIcon-gemini.svg', defaultBase: 'https://generativelanguage.googleapis.com/v1beta/openai/', defaultModel: 'gemini-2.0-flash-lite' },
+    'groq': { name: 'Groq', icon: Cpu, iconFile: './icon/ProviderIcon-groq.svg', defaultBase: 'https://api.groq.com/openai/v1', defaultModel: 'openai/gpt-oss-120b' },
+    'deepseek': { name: 'DeepSeek', icon: Cpu, iconFile: './icon/ProviderIcon-deepseek.svg', defaultBase: 'https://api.deepseek.com', defaultModel: 'deepseek-chat' },
+    'qwen': { name: 'Qwen', icon: Check, iconFile: './icon/ProviderIcon-qwen.svg', defaultBase: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', defaultModel: 'qwen-flash' },
+    'cerebras': { name: 'Cerebras', icon: Zap, iconFile: './icon/ProviderIcon-cerebras.svg', defaultBase: 'https://api.cerebras.ai/v1', defaultModel: 'gpt-oss-120b' },
+    'lmstudio': { name: 'LM Studio', icon: Server, iconFile: './icon/ProviderIcon-lmstudio.svg', defaultBase: 'http://localhost:1234/v1', defaultModel: 'llama-3.2-1b-instruct' },
+    'local': { name: 'Local (Ollama)', icon: Server, iconFile: './icon/ollama.svg', defaultBase: 'http://localhost:11434/v1', defaultModel: 'llama3' },
+    'anthropic': { name: 'Anthropic', icon: Zap, iconFile: './icon/ProviderIcon-claude.svg', defaultBase: 'https://api.anthropic.com/v1', defaultModel: 'claude-3-opus-20240229' },
 };
 
 export function AccountProviders() {
@@ -88,6 +101,7 @@ export function AccountProviders() {
     const [settings, setSettings] = useState<any>({});
     const [draggingId, setDraggingId] = useState<string | null>(null);
     const [geminiStatus, setGeminiStatus] = useState<any>(null);
+    const [zaiStatus, setZaiStatus] = useState<any>(null);
     const [accounts, setAccounts] = useState<any[]>([]);
     const [loadingAccounts, setLoadingAccounts] = useState(false);
 
@@ -101,27 +115,27 @@ export function AccountProviders() {
 
     useEffect(() => {
         if (ipc) {
-            ipc.invoke('get-settings').then((s: any) => {
+            ipc.invoke('get-settings')?.then((s: any) => {
                 setSettings(s || {});
                 setProviders(prev => prev.map(p =>
                     p.id === 'antigravity' ? { ...p, enabled: s?.zenithEnabled ?? true } : p
                 ));
             });
 
-            ipc.invoke('get-accounts').then((accs: any[]) => {
+            ipc.invoke('get-accounts')?.then((accs: any[]) => {
                 setAccounts(accs || []);
                 updateAntigravityTimestamp(accs);
             });
 
             // Fetch Gemini Status
-            ipc.invoke('get-gemini-status').then((status: any) => {
+            ipc.invoke('get-gemini-status')?.then((status: any) => {
                 setGeminiStatus(status);
             });
 
-            const handleAccountsUpdate = (_event: any, accs: any[]) => {
-                setAccounts(accs || []);
-                updateAntigravityTimestamp(accs);
-            };
+            // Fetch Zai Status
+            ipc.invoke('get-zai-status')?.then((status: any) => {
+                setZaiStatus(status);
+            });
 
             const updateAntigravityTimestamp = (accs: any[]) => {
                 if (accs && accs.length > 0) {
@@ -136,13 +150,30 @@ export function AccountProviders() {
                 }
             };
 
+            const handleAccountsUpdate = (_event: any, accs: any[]) => {
+                setAccounts(accs || []);
+                updateAntigravityTimestamp(accs);
+            };
+
             ipc.on('accounts-updated', handleAccountsUpdate);
+
+            ipc.on('zai-status-updated', (status: any) => {
+                console.log('[AccountProviders] Zai status broadcast received:', status);
+                setZaiStatus(status);
+            });
+
+            ipc.on('gemini-status-updated', (status: any) => {
+                console.log('[AccountProviders] Gemini status broadcast received:', status);
+                setGeminiStatus(status);
+            });
 
             // Load custom providers if we had them stored
             loadProviders();
 
             return () => {
                 ipc?.removeAllListeners('accounts-updated');
+                ipc?.removeAllListeners('zai-status-updated');
+                ipc?.removeAllListeners('gemini-status-updated');
             };
         }
     }, [ipc]);
@@ -193,6 +224,44 @@ export function AccountProviders() {
         }
     };
 
+    const handleAddZaiAccount = async (label: string, apiKey: string, region: any) => {
+        console.log('[AccountProviders] handleAddZaiAccount called', { label, region });
+        if (!ipc) {
+            console.error('[AccountProviders] IPC not available');
+            return;
+        }
+        try {
+            const status = await ipc.invoke('add-zai-account', { label, apiKey, region });
+            console.log('[AccountProviders] add-zai-account status received:', status);
+            setZaiStatus(status);
+        } catch (e) {
+            console.error("[AccountProviders] Failed to add zai account", e);
+        }
+    };
+
+    const handleRemoveZaiAccount = async (id: string) => {
+        if (!ipc) return;
+        try {
+            const status = await ipc.invoke('remove-zai-account', id);
+            setZaiStatus(status);
+        } catch (e) {
+            console.error("Failed to remove zai account", e);
+        }
+    };
+
+
+    const handleRefreshZai = async (id?: string) => {
+        if (!ipc) return;
+        try {
+            const status = id
+                ? await ipc.invoke('refresh-zai-account', id)
+                : await ipc.invoke('refresh-all-zai');
+            setZaiStatus(status);
+        } catch (e) {
+            console.error("Failed to refresh zai", e);
+        }
+    };
+
     const loadProviders = async () => {
         // Logic to merge real providers with MOCK_PROVIDERS would go here
     };
@@ -205,6 +274,9 @@ export function AccountProviders() {
         } else if (id === 'gemini' && ipc) {
             ipc.invoke('update-settings', { ...settings, geminiEnabled: checked });
             setSettings({ ...settings, geminiEnabled: checked });
+        } else if (id === 'zai' && ipc) {
+            ipc.invoke('update-settings', { ...settings, zaiEnabled: checked });
+            setSettings({ ...settings, zaiEnabled: checked });
         }
     };
 
@@ -431,8 +503,20 @@ export function AccountProviders() {
                             />
                         )}
 
+                        {/* Zai Config View */}
+                        {selectedProvider.id === 'zai' && (
+                            <ZaiConfigView
+                                provider={selectedProvider}
+                                onToggle={handleToggle}
+                                zaiStatus={zaiStatus}
+                                onAddAccount={handleAddZaiAccount}
+                                onRemoveAccount={handleRemoveZaiAccount}
+                                onRefresh={handleRefreshZai}
+                            />
+                        )}
+
                         {/* Generic Provider Settings Placeholder */}
-                        {selectedProvider.id !== 'antigravity' && selectedProvider.id !== 'gemini' && (
+                        {selectedProvider.id !== 'antigravity' && selectedProvider.id !== 'gemini' && selectedProvider.id !== 'zai' && (
                             <div className="flex flex-col items-center justify-center py-12 text-center opacity-40">
                                 <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-3">
                                     <Settings2 className="w-5 h-5" />

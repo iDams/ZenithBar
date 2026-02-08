@@ -13,6 +13,7 @@ const supportEmail = pkg.bugs?.email ?? ""
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: './',
   plugins: [react()],
   define: {
     __APP_NAME__: JSON.stringify(pkg.name),

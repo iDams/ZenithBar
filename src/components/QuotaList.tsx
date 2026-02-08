@@ -20,16 +20,16 @@ export function QuotaList({ items, emptyMessage = "No usage data available" }: Q
     }
 
     return (
-        <ScrollArea className="h-[240px] pr-3 -mr-3">
-            <div className="flex flex-col gap-3 min-w-0 pb-1">
+        <ScrollArea className="h-[240px] pr-3 hide-scrollbar w-full">
+            <div className="flex flex-col gap-2 pb-1">
                 {items.map((item, idx) => {
                     const isLast = idx === items.length - 1;
                     const colorClass = item.percentage > 80 ? 'bg-green-500' : item.percentage > 40 ? 'bg-yellow-500' : 'bg-red-500';
 
                     return (
-                        <div key={item.id} className="flex flex-col gap-1.5 min-w-0">
-                            <div className="flex justify-between items-center text-xs gap-2 min-w-0">
-                                <span className="font-medium opacity-90 truncate flex-1 min-w-0" title={item.label}>
+                        <div key={item.id} className="flex flex-col gap-1.5">
+                            <div className="flex justify-between items-center text-xs gap-2">
+                                <span className="font-medium opacity-90" title={item.label}>
                                     {item.label}
                                 </span>
                                 <div className="flex gap-2 items-center text-muted-foreground flex-shrink-0">

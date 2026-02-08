@@ -5,8 +5,9 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Settings as SettingsIcon, LayoutGrid, Eye, SlidersHorizontal, Info, Github, Globe, Mail, RefreshCw } from "lucide-react";
+import { Settings as SettingsIcon, LayoutGrid, SlidersHorizontal, Info, Github, Globe, Mail, RefreshCw, Trash2, HardDriveDownload, FileText, Monitor } from "lucide-react";
 import { AccountProviders } from "@/components/AccountProviders";
+import { Slider } from "@/components/ui/slider";
 import releasesData from "../RELEASES.json";
 import './Main.css';
 
@@ -18,6 +19,8 @@ interface Settings {
     updateChannel: 'stable' | 'dev';
     autoUpdate: boolean;
     hideAccountEmails: boolean;
+    alwaysOnTop: boolean;
+    windowOpacity: number;
     debugEnabled?: boolean;
 }
 
@@ -44,10 +47,19 @@ const formatDisplayName = (rawName: string) => {
 };
 
 const getPrereleaseLabel = (version: string) => {
+    if (!import.meta.env.DEV) return "";
     const parts = version.split("-");
     if (parts.length < 2) return "";
     const tag = parts[1].split(".")[0];
     return tag ? tag.toUpperCase() : "";
+};
+
+const getDisplayVersion = (version: string) => {
+    if (!version) return "";
+    if (!import.meta.env.DEV) {
+        return version.split("-")[0];
+    }
+    return version;
 };
 
 function Settings() {
@@ -74,6 +86,8 @@ function Settings() {
         updateChannel: 'stable',
         autoUpdate: true,
         hideAccountEmails: false,
+        alwaysOnTop: false,
+        windowOpacity: 1.0,
         debugEnabled: false
     });
     const [activeTab, setActiveTab] = useState<Tab>(getInitialTab());
@@ -85,7 +99,9 @@ function Settings() {
             if (s) {
                 const normalized = {
                     ...s,
-                    updateChannel: (s.updateChannel as any) === 'beta' ? 'dev' : s.updateChannel
+                    updateChannel: (s.updateChannel as any) === 'beta' ? 'dev' : s.updateChannel,
+                    windowOpacity: s.windowOpacity ?? 1.0,
+                    alwaysOnTop: s.alwaysOnTop ?? false
                 } as Settings;
                 setSettings(normalized);
             }
@@ -137,13 +153,27 @@ function Settings() {
     };
 
     const handleQuit = () => {
-        ipcRenderer?.send('quit-app'); // Need to handle this in main.ts
+        ipcRenderer?.send('quit-app');
+    };
+
+    const handleFactoryReset = async () => {
+        if (!ipcRenderer) return;
+        await ipcRenderer.invoke('factory-reset');
+    };
+
+    const handleExportData = async () => {
+        if (!ipcRenderer) return;
+        await ipcRenderer.invoke('export-data');
+    };
+
+    const handleOpenLogs = () => {
+        ipcRenderer?.invoke('open-logs');
     };
 
     const tabs = [
         { id: 'general', label: 'General', icon: SettingsIcon },
         { id: 'providers', label: 'Providers', icon: LayoutGrid },
-        { id: 'display', label: 'Display', icon: Eye },
+        { id: 'display', label: 'Display', icon: Monitor },
         { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal },
         { id: 'about', label: 'About', icon: Info },
     ];
@@ -225,18 +255,140 @@ function Settings() {
                     </>
                 )}
 
+                {activeTab === 'display' && (
+                    <div className="space-y-4">
+                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Window</h3>
+                        <Card className="bg-background/40 border-muted-foreground/10">
+                            <CardContent className="p-4 flex items-center justify-between">
+                                <div className="space-y-1">
+                                    <Label className="text-[12px] font-semibold">Always on Top</Label>
+                                    <p className="text-[11px] text-muted-foreground">Keep the window visible above other apps.</p>
+                                </div>
+                                <Switch
+                                    checked={settings.alwaysOnTop}
+                                    onCheckedChange={(val) => handleChange('alwaysOnTop', val)}
+                                />
+                            </CardContent>
+                        </Card>
+
+                        <div className="space-y-4 pt-2">
+                            <div className="flex items-center justify-between px-1">
+                                <Label className="text-[12px] font-semibold">Window Opacity</Label>
+                                <span className="text-[11px] text-muted-foreground font-mono">{Math.round(settings.windowOpacity * 100)}%</span>
+                            </div>
+                            <Card className="bg-background/40 border-muted-foreground/10">
+                                <CardContent className="p-4 py-6">
+                                    <Slider
+                                        min={0.2}
+                                        max={1.0}
+                                        step={0.05}
+                                        value={settings.windowOpacity || 1.0}
+                                        onChange={(e: any) => handleChange('windowOpacity', parseFloat(e.target.value))}
+                                    />
+                                </CardContent>
+                            </Card>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === 'advanced' && (
+                    <div className="space-y-6">
+                        {/* Privacy Section */}
+                        <div className="space-y-4">
+                            <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Privacy</h3>
+                            <Card className="bg-background/40 border-muted-foreground/10">
+                                <CardContent className="p-4 flex items-center justify-between">
+                                    <div className="space-y-1">
+                                        <Label className="text-[12px] font-semibold">Hide account emails</Label>
+                                        <p className="text-[11px] text-muted-foreground">Obscure email addresses in the interface.</p>
+                                    </div>
+                                    <Switch
+                                        checked={settings.hideAccountEmails}
+                                        onCheckedChange={(val) => handleChange('hideAccountEmails', val)}
+                                    />
+                                </CardContent>
+                            </Card>
+                        </div>
+
+                        {/* Data Management */}
+                        <div className="space-y-4">
+                            <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Data Management</h3>
+                            <Card className="bg-background/40 border-muted-foreground/10">
+                                <CardContent className="p-4 space-y-4">
+                                    <div className="flex items-center justify-between">
+                                        <div className="space-y-0.5">
+                                            <Label className="text-[12px] font-semibold">Export Data</Label>
+                                            <p className="text-[11px] text-muted-foreground">Save a backup of your accounts and settings.</p>
+                                        </div>
+                                        <Button variant="outline" size="sm" onClick={handleExportData} className="h-8 text-[11px]">
+                                            <HardDriveDownload className="w-3.5 h-3.5 mr-2" />
+                                            Export JSON
+                                        </Button>
+                                    </div>
+                                    <Separator className="opacity-10" />
+                                    <div className="flex items-center justify-between">
+                                        <div className="space-y-0.5">
+                                            <Label className="text-[12px] font-semibold text-red-500/80">Factory Reset</Label>
+                                            <p className="text-[11px] text-muted-foreground">Erase all data and reset to default.</p>
+                                        </div>
+                                        <Button variant="destructive" size="sm" onClick={handleFactoryReset} className="h-8 text-[11px]">
+                                            <Trash2 className="w-3.5 h-3.5 mr-2" />
+                                            Reset App
+                                        </Button>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </div>
+
+                        {/* Troubleshooting */}
+                        <div className="space-y-4">
+                            <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Troubleshooting</h3>
+                            <Card className="bg-background/40 border-muted-foreground/10">
+                                <CardContent className="p-4 flex items-center justify-between">
+                                    <div className="space-y-0.5">
+                                        <Label className="text-[12px] font-semibold">Logs</Label>
+                                        <p className="text-[11px] text-muted-foreground">Open the application data folder.</p>
+                                    </div>
+                                    <Button variant="secondary" size="sm" onClick={handleOpenLogs} className="h-8 text-[11px]">
+                                        <FileText className="w-3.5 h-3.5 mr-2" />
+                                        Open Folder
+                                    </Button>
+                                </CardContent>
+                            </Card>
+                        </div>
+
+                        {import.meta.env.DEV && (
+                            <div className="space-y-4">
+                                <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Development</h3>
+                                <Card className="bg-background/40 border-muted-foreground/10">
+                                    <CardContent className="p-4 flex items-center justify-between">
+                                        <div className="space-y-1">
+                                            <Label className="text-[12px] font-semibold">Enable Debug Mode</Label>
+                                            <p className="text-[11px] text-muted-foreground">Access dev tools and debug menus.</p>
+                                        </div>
+                                        <Switch
+                                            checked={settings.debugEnabled || false}
+                                            onCheckedChange={(val) => handleChange('debugEnabled', val)}
+                                        />
+                                    </CardContent>
+                                </Card>
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {activeTab === 'about' && (
                     <div className="flex flex-col items-center text-center gap-4 pt-2">
                         <div className="flex flex-col items-center gap-3">
                             <div className="h-12 w-12 rounded-2xl bg-white/70 dark:bg-white/10 shadow-inner border border-white/60 dark:border-white/20 flex items-center justify-center">
-                                <img src="/Zenith.svg" alt="ZenithBar" className="h-8 w-8 opacity-90 dark:invert" />
+                                <img src="./Zenith.svg" alt="ZenithBar" className="h-8 w-8 opacity-90 dark:invert" />
                             </div>
                             <div className="space-y-1">
                                 <h2 className="text-lg font-semibold tracking-tight">
                                     {APP_PRODUCT_NAME || formatDisplayName(APP_NAME_RAW)}
                                 </h2>
                                 <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                                    <span>v{APP_VERSION}</span>
+                                    <span>v{getDisplayVersion(APP_VERSION)}</span>
                                     {getPrereleaseLabel(APP_VERSION) && (
                                         <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 text-[10px] font-semibold uppercase tracking-wide">
                                             {getPrereleaseLabel(APP_VERSION)}
@@ -333,15 +485,16 @@ function Settings() {
                                 <div className="flex items-center justify-between">
                                     <Label className="text-[11px] text-muted-foreground">Update Channel</Label>
                                     <Select
-                                        value={settings.updateChannel}
+                                        value={import.meta.env.DEV ? settings.updateChannel : 'stable'}
                                         onValueChange={(val) => handleChange('updateChannel', val)}
+                                        disabled={!import.meta.env.DEV}
                                     >
                                         <SelectTrigger className="w-[140px] h-8 text-[11px] bg-background/60">
                                             <SelectValue placeholder="Channel" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="stable">Stable</SelectItem>
-                                            <SelectItem value="dev">Dev</SelectItem>
+                                            {import.meta.env.DEV ? <SelectItem value="dev">Dev</SelectItem> : null}
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -382,7 +535,6 @@ function Settings() {
                             >
                                 Support
                             </Button>
-                            {/* Pro-Verify: Explicitly accessing legacy bridge for dev status if not in new bridge */}
                         </div>
 
                         {aboutPanel === 'notes' && (
@@ -396,7 +548,7 @@ function Settings() {
                                     </div>
                                     <Separator className="opacity-20" />
                                     <ul className="text-[11px] text-muted-foreground list-disc pl-5 space-y-1">
-                                        {(releasesData.find(r => r.version === APP_VERSION)?.notes || releasesData[0].notes).map((note, i) => (
+                                        {(releasesData.find((r: any) => r.version === APP_VERSION)?.notes || releasesData[0].notes).map((note: string, i: number) => (
                                             <li key={i}>{note}</li>
                                         ))}
                                     </ul>
@@ -447,45 +599,9 @@ function Settings() {
                     </div>
                 )}
 
-                {activeTab === 'advanced' && (
-                    <div className="space-y-4">
-                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Privacy</h3>
-                        <Card className="bg-background/40 border-muted-foreground/10">
-                            <CardContent className="p-4 flex items-center justify-between">
-                                <div className="space-y-1">
-                                    <Label className="text-[12px] font-semibold">Hide account emails</Label>
-                                    <p className="text-[11px] text-muted-foreground">Oculta los correos vinculados en la interfaz.</p>
-                                </div>
-                                <Switch
-                                    checked={settings.hideAccountEmails}
-                                    onCheckedChange={(val) => handleChange('hideAccountEmails', val)}
-                                />
-                            </CardContent>
-                        </Card>
-
-                        {import.meta.env.DEV && (
-                            <>
-                                <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest pl-1">Development</h3>
-                                <Card className="bg-background/40 border-muted-foreground/10">
-                                    <CardContent className="p-4 flex items-center justify-between">
-                                        <div className="space-y-1">
-                                            <Label className="text-[12px] font-semibold">Enable Debug Mode</Label>
-                                            <p className="text-[11px] text-muted-foreground">Access dev tools and debug menus.</p>
-                                        </div>
-                                        <Switch
-                                            checked={settings.debugEnabled || false}
-                                            onCheckedChange={(val) => handleChange('debugEnabled', val)}
-                                        />
-                                    </CardContent>
-                                </Card>
-                            </>
-                        )}
-                    </div>
-                )}
-
-                {activeTab !== 'general' && activeTab !== 'about' && activeTab !== 'providers' && activeTab !== 'advanced' && (
+                {activeTab !== 'general' && activeTab !== 'about' && activeTab !== 'providers' && activeTab !== 'display' && activeTab !== 'advanced' && (
                     <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-                        <p className="text-sm">{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} settings coming soon...</p>
+                        <p className="text-sm">{(activeTab as string).charAt(0).toUpperCase() + (activeTab as string).slice(1)} settings coming soon...</p>
                     </div>
                 )}
             </div>

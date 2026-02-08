@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Switch } from "@/components/ui/switch";
 import { Settings2 } from "lucide-react";
 import { TimeAgo } from '../TimeAgo';

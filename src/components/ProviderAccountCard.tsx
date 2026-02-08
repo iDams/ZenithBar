@@ -11,6 +11,8 @@ interface ProviderAccountCardProps {
     statusText?: string;
     lastUpdate?: Date | string | number;
     error?: string;
+    meta?: React.ReactNode;
+    showAvatar?: boolean;
 
     // State
     isExpanded: boolean;
@@ -23,11 +25,11 @@ interface ProviderAccountCardProps {
     // Content
     quotas?: QuotaItem[];
     emptyQuotaMessage?: string;
+    expandedContent?: React.ReactNode;
 
     // Sortable / Shell props
     handleProps?: any;
     className?: string;
-    isDragging?: boolean;
     style?: React.CSSProperties;
     innerRef?: React.Ref<HTMLDivElement>;
 }
@@ -40,22 +42,27 @@ export function ProviderAccountCard({
     statusText,
     lastUpdate,
     error,
+    meta,
     isExpanded,
     onToggle,
     id,
     actions,
     quotas,
     emptyQuotaMessage,
+    expandedContent,
     handleProps,
     className,
-    isDragging,
     style,
-    innerRef
+    innerRef,
+    showAvatar = true
 }: ProviderAccountCardProps) {
+    // Separar clases de margen (mb-2, last:mb-0) de las clases de ancho
+    const marginClass = className?.includes('mb-') ? className.match(/mb-\d+(\s+last:mb-0)?/)?.[0] : '';
+
     return (
-        <div ref={innerRef} style={style} className={className}>
+        <div ref={innerRef} style={style} className={marginClass}>
             <AccountCardShell
-                className={isDragging ? 'z-50 bg-background/80 backdrop-blur-md shadow-xl ring-1 ring-primary/20 scale-[1.02]' : ''}
+                className={className?.replace(/mb-\d+(\s+last:mb-0)?\s*/, '') || ''}
                 handleProps={handleProps}
                 headerClassName={!handleProps ? "cursor-pointer" : undefined}
                 headerProps={!handleProps ? { onClick: () => onToggle(id) } : undefined}
@@ -68,12 +75,14 @@ export function ProviderAccountCard({
                         error={error}
                         subtitle={statusText}
                         lastUpdate={lastUpdate}
+                        meta={meta}
+                        showAvatar={showAvatar}
                     />
                 }
                 actions={actions}
                 expanded={isExpanded}
                 expandedContent={
-                    <QuotaList items={quotas || []} emptyMessage={emptyQuotaMessage} />
+                    expandedContent ?? <QuotaList items={quotas || []} emptyMessage={emptyQuotaMessage} />
                 }
             />
         </div>

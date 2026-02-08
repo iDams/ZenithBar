@@ -245,7 +245,8 @@ export class GeminiManager {
                     accountPicture: parsed.picture || cached?.accountPicture,
                     accountId: parsed.email || file,
                     accountPlan: cached?.accountPlan,
-                    modelQuotas: [],
+                    modelQuotas: cached?.modelQuotas || [],
+                    rawText: cached?.rawText || '',
                     lastUpdate: cached?.lastUpdate ?? stats.mtimeMs,
                     isDefault
                 };
@@ -299,10 +300,33 @@ export class GeminiManager {
 
         // 6. Enrich
         const parsed = this.parseIdToken(creds.idToken);
-        let email: string | undefined = parsed.email;
-        let name: string | undefined = parsed.name;
-        let picture: string | undefined = parsed.picture;
+
+        // READ CACHE TO PREVENT DATA LOSS (User bug: Name disappears on refresh)
+        const cache = this.readCache();
+
+        let lookupEmail = parsed.email;
+        if (!lookupEmail) {
+            try {
+                const basename = path.basename(credsPath);
+                const match = basename.match(/^creds_(.+)\.json$/);
+                if (match) {
+                    const safe = match[1];
+                    const cacheKeys = Object.keys(cache);
+                    lookupEmail = cacheKeys.find(k => k.replace(/[^a-zA-Z0-9@.]/g, '_') === safe);
+                }
+            } catch (e) {
+                // Ignore filename parsing errors
+            }
+        }
+
+        const cached = lookupEmail ? cache[lookupEmail] : undefined;
+
+        let email: string | undefined = parsed.email || lookupEmail;
+        let name: string | undefined = parsed.name || cached?.accountName;
+        let picture: string | undefined = parsed.picture || cached?.accountPicture;
         let hostedDomain: string | undefined = parsed.hostedDomain;
+
+        if (!email && cached) email = cached.accountEmail; // Fallback for email too if possible
 
         // Plan display strings with tier mapping (from CodexBar):
         // - standard-tier: Paid subscription (AI Pro, AI Ultra, Code Assist Standard/Enterprise)

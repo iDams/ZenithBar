@@ -1,4 +1,4 @@
-import { Globe, Shield, Server, Zap } from "lucide-react";
+import { Globe, Shield } from "lucide-react";
 
 export const SUPPORTED_PROVIDERS = [
     {
@@ -6,7 +6,7 @@ export const SUPPORTED_PROVIDERS = [
         name: "Antigravity",
         description: "Standard Antigravity account quotas",
         icon: Shield,
-        iconFile: "/googleAntigravity.png",
+        iconFile: "./icon/ProviderIcon-antigravity.svg",
         enabledKey: "zenithEnabled"
     },
     {
@@ -14,22 +14,14 @@ export const SUPPORTED_PROVIDERS = [
         name: "Gemini CLI",
         description: "Google Cloud Code Assisted quotas",
         icon: Globe,
-        iconFile: "/icon/ProviderIcon-gemini.svg",
+        iconFile: "./icon/ProviderIcon-gemini.svg",
         enabledKey: "geminiEnabled"
     },
     {
-        id: "lmstudio",
-        name: "LM Studio",
-        description: "Local Inference Provider",
-        icon: Server,
-        iconFile: "/icon/ProviderIcon-lmstudio.svg",
-        enabledKey: "lmstudioEnabled"
-    },
-    {
-        id: "openai",
-        name: "OpenAI",
-        description: "Official OpenAI quotas",
-        icon: Zap,
-        enabledKey: "openaiEnabled"
+        id: "zai",
+        name: "z.ai",
+        description: "Zhipu AI Monitoring",
+        iconFile: "./icon/ProviderIcon-zai.svg",
+        enabledKey: "zaiEnabled"
     }
 ];

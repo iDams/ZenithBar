@@ -40,14 +40,14 @@ interface ProviderConfig {
 
 const PROVIDER_PRESETS: Record<string, { name: string; icon: any; iconFile?: string; defaultBase: string; defaultModel: string }> = {
     'openai': { name: 'OpenAI', icon: Zap, defaultBase: 'https://api.openai.com/v1', defaultModel: 'gpt-4o' },
-    'gemini': { name: 'Gemini', icon: Globe, iconFile: '/icon/ProviderIcon-gemini.svg', defaultBase: 'https://generativelanguage.googleapis.com/v1beta/openai/', defaultModel: 'gemini-2.0-flash-lite' },
-    'groq': { name: 'Groq', icon: Cpu, iconFile: '/icon/ProviderIcon-groq.svg', defaultBase: 'https://api.groq.com/openai/v1', defaultModel: 'openai/gpt-oss-120b' },
-    'deepseek': { name: 'DeepSeek', icon: Cpu, iconFile: '/icon/ProviderIcon-deepseek.svg', defaultBase: 'https://api.deepseek.com', defaultModel: 'deepseek-chat' },
-    'qwen': { name: 'Qwen', icon: Check, iconFile: '/icon/ProviderIcon-qwen.svg', defaultBase: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', defaultModel: 'qwen-flash' },
-    'cerebras': { name: 'Cerebras', icon: Zap, iconFile: '/icon/ProviderIcon-cerebras.svg', defaultBase: 'https://api.cerebras.ai/v1', defaultModel: 'gpt-oss-120b' },
-    'lmstudio': { name: 'LM Studio', icon: Server, iconFile: '/icon/ProviderIcon-lmstudio.svg', defaultBase: 'http://localhost:1234/v1', defaultModel: 'llama-3.2-1b-instruct' },
-    'local': { name: 'Local (Ollama)', icon: Server, iconFile: '/icon/ollama.svg', defaultBase: 'http://localhost:11434/v1', defaultModel: 'llama3' },
-    'anthropic': { name: 'Anthropic', icon: Zap, iconFile: '/icon/ProviderIcon-claude.svg', defaultBase: 'https://api.anthropic.com/v1', defaultModel: 'claude-3-opus-20240229' },
+    'gemini': { name: 'Gemini', icon: Globe, iconFile: './icon/ProviderIcon-gemini.svg', defaultBase: 'https://generativelanguage.googleapis.com/v1beta/openai/', defaultModel: 'gemini-2.0-flash-lite' },
+    'groq': { name: 'Groq', icon: Cpu, iconFile: './icon/ProviderIcon-groq.svg', defaultBase: 'https://api.groq.com/openai/v1', defaultModel: 'openai/gpt-oss-120b' },
+    'deepseek': { name: 'DeepSeek', icon: Cpu, iconFile: './icon/ProviderIcon-deepseek.svg', defaultBase: 'https://api.deepseek.com', defaultModel: 'deepseek-chat' },
+    'qwen': { name: 'Qwen', icon: Check, iconFile: './icon/ProviderIcon-qwen.svg', defaultBase: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', defaultModel: 'qwen-flash' },
+    'cerebras': { name: 'Cerebras', icon: Zap, iconFile: './icon/ProviderIcon-cerebras.svg', defaultBase: 'https://api.cerebras.ai/v1', defaultModel: 'gpt-oss-120b' },
+    'lmstudio': { name: 'LM Studio', icon: Server, iconFile: './icon/ProviderIcon-lmstudio.svg', defaultBase: 'http://localhost:1234/v1', defaultModel: 'llama-3.2-1b-instruct' },
+    'local': { name: 'Local (Ollama)', icon: Server, iconFile: './icon/ollama.svg', defaultBase: 'http://localhost:11434/v1', defaultModel: 'llama3' },
+    'anthropic': { name: 'Anthropic', icon: Zap, iconFile: './icon/ProviderIcon-claude.svg', defaultBase: 'https://api.anthropic.com/v1', defaultModel: 'claude-3-opus-20240229' },
 };
 
 export function NexusManager() {
@@ -215,7 +215,7 @@ export function NexusManager() {
     return (
         <div className="flex flex-col gap-4 w-full select-none h-full">
             {/* Top Navigation Tabs */}
-            <div className="flex items-center gap-1 bg-white/60 dark:bg-black/30 p-1 rounded-full w-fit border border-white/10 shadow-sm">
+            <div className="flex items-center gap-1 bg-white/60 dark:bg-black/30 p-1 rounded-full w-fit mx-auto border border-white/10 shadow-sm">
                 <button
                     onClick={() => setActiveTab('providers')}
                     className={`px-4 py-1.5 rounded-full text-[11px] font-medium transition-all flex items-center gap-2 ${activeTab === 'providers' ? 'bg-white/80 dark:bg-black/40 shadow-sm text-foreground' : 'text-muted-foreground hover:bg-white/40 dark:hover:bg-black/20'}`}
@@ -551,7 +551,7 @@ export function NexusManager() {
                         <Button variant="ghost" size="sm" onClick={() => setChatMessages([])} className="h-7 text-[10px] opacity-70 hover:opacity-100">Reset</Button>
                     </div>
 
-                    <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0 bg-white/40 dark:bg-black/10">
+                    <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0 bg-white/40 dark:bg-black/10 hide-scrollbar">
                         {chatMessages.length === 0 && (
                             <div className="h-full flex flex-col items-center justify-center opacity-30 gap-2">
                                 <MessageSquare className="w-8 h-8" />

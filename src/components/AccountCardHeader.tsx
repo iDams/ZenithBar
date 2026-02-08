@@ -26,6 +26,7 @@ interface AccountCardHeaderProps {
     subtitle?: string;           // Subtítulo opcional
     showAvatar?: boolean;        // Si mostrar el avatar (default: true)
     lastUpdate?: Date | string | number;  // Timestamp de última actualización
+    meta?: React.ReactNode;       // Bloque extra opcional (pills, barras, etc.)
 }
 
 export function AccountCardHeader({
@@ -36,7 +37,8 @@ export function AccountCardHeader({
     error,
     subtitle,
     showAvatar = true,
-    lastUpdate
+    lastUpdate,
+    meta
 }: AccountCardHeaderProps) {
 
     /**
@@ -55,10 +57,10 @@ export function AccountCardHeader({
     };
 
     return (
-        <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
+        <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden ">
             {/* --- AVATAR --- */}
             {showAvatar && (
-                <Avatar className="h-9 w-9 border border-white/10 ring-1 ring-black/5 bg-indigo-500/10 transition-all shrink-0">
+                <Avatar className="h-8 w-8 border border-white/10 ring-1 ring-black/5 bg-indigo-500/10 transition-all shrink-0">
                     {picture ? (
                         // Si hay foto: mostrar la imagen
                         <AvatarImage src={picture} alt={email || displayName} className="object-cover" />
@@ -79,8 +81,11 @@ export function AccountCardHeader({
                         {displayName}
                     </span>
                     {plan && (
-                        // Badge del tipo de plan (ej: FREE, PRO, STANDARD)
-                        <Badge variant="secondary" className="text-[10px] px-2 py-0 h-4 uppercase font-bold opacity-100 shadow-sm border border-black/5 dark:border-white/10 shrink-0 ml-2">
+                        // Badge estilo "glass" suave
+                        <Badge
+                            variant="secondary"
+                            className="text-[10px] px-2 py-0 h-4 uppercase font-semibold border border-white/30 bg-white/40 text-foreground/80 shadow-none dark:border-white/10 dark:bg-white/5 dark:text-foreground/80 shrink-0 ml-2"
+                        >
                             {plan}
                         </Badge>
                     )}
@@ -111,6 +116,12 @@ export function AccountCardHeader({
                 ) : subtitle && !lastUpdate ? (
                     // Si no hay error ni lastUpdate, mostrar subtítulo
                     <p className="text-[10px] text-muted-foreground opacity-70 mt-0.5">{subtitle}</p>
+                ) : null}
+
+                {meta ? (
+                    <div className="mt-1">
+                        {meta}
+                    </div>
                 ) : null}
             </div>
         </div>

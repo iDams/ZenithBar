@@ -28,16 +28,16 @@ export function AccountCardShell({
 }: AccountCardShellProps) {
   const { className: extraHeaderClassName, ...restHeaderProps } = headerProps || {};
   const { className: handleClassName, ...restHandleProps } = handleProps || {};
-
+  //     className="mb-2 last:mb-0 w-full max-w-[320px] mx-auto"
   return (
     <Card
       className={cn(
-        "w-full overflow-hidden transition-all shadow-sm hover:shadow-md",
+        "w-full max-w-[auto] overflow-hidden transition-all shadow-sm hover:shadow-md",
         className
       )}
     >
       <div
-        className={cn("flex items-center p-3", headerClassName, extraHeaderClassName)}
+        className={cn("flex items-center p-2.5", headerClassName, extraHeaderClassName)}
         {...restHeaderProps}
       >
         <div
@@ -52,7 +52,7 @@ export function AccountCardShell({
       {expanded ? (
         <div>
           <Separator />
-          <div className={cn("p-3 bg-muted/30 overflow-hidden", bodyClassName)}>
+          <div className={cn("p-2.5 bg-muted/30 overflow-hidden w-full", bodyClassName)}>
             {expandedContent}
           </div>
         </div>

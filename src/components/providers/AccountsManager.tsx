@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent } from "@/components/ui/card";
-import React from 'react';
 import { Button } from "@/components/ui/button";
 import { Plus, RefreshCw, LogOut } from "lucide-react";
 import { AccountCardShell } from "../AccountCardShell";
@@ -77,7 +76,7 @@ export function AccountsManager({
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7 rounded-full bg-background/40 border border-white/10 hover:bg-white/10"
+                    className="h-7 w-7 rounded-full bg-background/40 border border-white/10 hover:bg-white/60"
                     onClick={onRefresh}
                     disabled={loading}
                     title="Refresh All"
@@ -85,12 +84,11 @@ export function AccountsManager({
                     <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                 </Button>
                 <Button
-                    variant="outline"
                     size="sm"
                     onClick={onAdd}
-                    className="h-7 text-[11px] rounded-full px-3 bg-white hover:bg-zinc-50 text-zinc-900 border-zinc-200 shadow-sm"
+                    className="h-7 text-[11px] rounded-full px-3 bg-blue-500/90 hover:bg-blue-600 text-white border-none shadow-sm font-semibold"
                 >
-                    <Plus className="h-3 w-3 mr-1 text-zinc-900" />
+                    <Plus className="h-3 w-3 mr-1 text-white" />
                     Add Account
                 </Button>
             </div>
@@ -98,7 +96,7 @@ export function AccountsManager({
             {/* Accounts List */}
             {accounts.length === 0 && (
                 <Card className="bg-background/40 border-muted-foreground/10">
-                    <CardContent className="p-6 text-center">
+                    <CardContent className="p-7 text-center">
                         <p className="text-[12px] text-muted-foreground">No accounts connected.</p>
                         <p className="text-[11px] text-muted-foreground mt-1">Click + to add.</p>
                     </CardContent>

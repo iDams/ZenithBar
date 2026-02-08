@@ -1,5 +1,27 @@
 [
     {
+        "version": "0.3.1-release0207",
+        "date": "2026-02-07",
+        "type": "release",
+        "summary": "Maintenance release with critical startup fixes and new display settings.",
+        "notes": [
+            "Fixed 'No handler registered' startup crash by refactoring IPC registration.",
+            "Added 'Display' settings tab with 'Always on Top' and 'Window Opacity' controls.",
+            "Disabled automatic opening of Developer Tools.",
+            "Visual improvements to settings UI and window management."
+        ]
+    },
+    {
+        "version": "0.3.0-dev0207",
+        "date": "2026-02-07",
+        "type": "dev",
+        "summary": "Development build cadence reset (pre-1.0).",
+        "notes": [
+            "Versioning now follows v0.x dev cadence with date-stamped prerelease tags.",
+            "UI iterations and provider layout refinements in progress."
+        ]
+    },
+    {
         "version": "2.1.0-dev.1",
         "date": "2026-02-04",
         "type": "dev",

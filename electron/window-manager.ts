@@ -19,6 +19,14 @@ export function getSettingsWindow() {
     return settingsWindow;
 }
 
+export function getNexusWindow() {
+    return nexusWindow;
+}
+
+export function getNexusProvidersWindow() {
+    return nexusProvidersWindow;
+}
+
 export function createMainWindow(debugEnabled: boolean = false) {
     mainWindow = new BrowserWindow({
         width: WINDOW_WIDTH,
@@ -41,16 +49,22 @@ export function createMainWindow(debugEnabled: boolean = false) {
         }
     });
 
-    const startURL = isDev ? 'http://localhost:5173' : `file://${path.join(__dirname, '../dist/index.html')}`;
+    const startURL = isDev ? 'http://localhost:5173' : `file://${path.join(__dirname, '../../dist/index.html')}`;
     mainWindow.loadURL(startURL);
+    mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
+        console.error(`[CRITICAL] Failed to load URL: ${validatedURL}`);
+        console.error(`Error: ${errorDescription} (${errorCode})`);
+    });
 
     // Only set ready state, do not auto-show to prevent centering
     // The window will be shown by tray click (showWindow) which handles positioning
     mainWindow.on('ready-to-show', () => {
         // Ready
-        if (isDev && debugEnabled) {
+        /*
+        if (debugEnabled) {
             mainWindow?.webContents.openDevTools({ mode: 'detach' });
         }
+        */
     });
 
     mainWindow.on('blur', () => {
@@ -105,17 +119,19 @@ export function createSettingsWindow(tab?: string, debugEnabled: boolean = false
 
     const startURL = isDev
         ? 'http://localhost:5173/#settings'
-        : `file://${path.join(__dirname, '../dist/index.html')}#settings`;
+        : `file://${path.join(__dirname, '../../dist/index.html')}#settings`;
 
     settingsWindow.loadURL(startURL);
 
 
-    // FORCE Open DevTools in development for debugging
-    if (isDev && debugEnabled) {
+    // FORCE Open DevTools for debugging if enabled
+    /*
+    if (debugEnabled) {
         setTimeout(() => {
             settingsWindow?.webContents.openDevTools({ mode: 'detach' });
         }, 1000);
     }
+    */
     if (tab) {
         settingsWindow.webContents.once('did-finish-load', () => {
             settingsWindow?.webContents.send('navigate-tab', tab);
@@ -165,7 +181,7 @@ export function createNexusWindow() {
 
     const startURL = isDev
         ? 'http://localhost:5173/#nexus'
-        : `file://${path.join(__dirname, '../dist/index.html')}#nexus`;
+        : `file://${path.join(__dirname, '../../dist/index.html')}#nexus`;
 
     nexusWindow.loadURL(startURL);
 
@@ -209,7 +225,7 @@ export function createNexusProvidersWindow() {
 
     const startURL = isDev
         ? 'http://localhost:5173/#nexus-providers'
-        : `file://${path.join(__dirname, '../dist/index.html')}#nexus-providers`;
+        : `file://${path.join(__dirname, '../../dist/index.html')}#nexus-providers`;
 
     nexusProvidersWindow.loadURL(startURL);
 

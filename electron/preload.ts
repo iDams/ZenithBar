@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('electron', {
         on: (channel: string, func: (...args: any[]) => void) => {
             const validChannels = [
                 'accounts-updated',
+                'zai-status-updated',
+                'gemini-status-updated',
                 'settings-updated',
                 'navigate-tab'
             ];
@@ -52,14 +54,26 @@ contextBridge.exposeInMainWorld('electron', {
                 'refresh-gemini-account',
                 'add-gemini-account',
                 'remove-gemini-account',
-                'set-default-gemini-account'
+                'set-default-gemini-account',
+                'get-zai-status',
+                'add-zai-account',
+                'remove-zai-account',
+                'update-zai-region',
+                'refresh-zai-account',
+                'refresh-all-zai'
             ];
             if (validChannels.includes(channel)) {
                 return ipcRenderer.invoke(channel, ...args);
             }
         },
         removeAllListeners: (channel: string) => {
-            const validChannels = ['accounts-updated', 'settings-updated', 'navigate-tab'];
+            const validChannels = [
+                'accounts-updated',
+                'zai-status-updated',
+                'gemini-status-updated',
+                'settings-updated',
+                'navigate-tab'
+            ];
             if (validChannels.includes(channel)) {
                 ipcRenderer.removeAllListeners(channel);
             }
